@@ -2,7 +2,7 @@
 
 AXIOMERA is the Windows desktop execution environment for **千歳冬音 (Chitose Fuyune)**, the AI agent/persona. AXIOMERA is the system and execution environment; 千歳冬音 is the AI主体. They are separate projects/modules that currently run in the same process.
 
-> Project status: active development. The implementation is being built through stacked Draft pull requests. The current development branch is `codex/chitose-emotion-background`; it is based on PR #13 and does not modify `main`.
+> Project status: active development. `main` now contains the WPF desktop prototype, local-model security foundations, user-confirmed read-only folder access, Chitose Core / AXIOMERA Runtime, memory and proactive foundations, and the emotion-system foundation. New work continues on feature branches and is integrated after review and CI.
 
 ## Product direction
 
@@ -36,7 +36,7 @@ Architecture references:
 - Default endpoint: `http://127.0.0.1:1234/v1` (commonly usable with a local server such as LM Studio).
 - Model list discovery through the compatible endpoint.
 - In-flight chat cancellation.
-- The current implementation is a desktop chat shell; the planned voice-first experience is not yet wired.
+- The current implementation is a desktop chat shell; the planned voice-first experience is not yet wired. The selected model is resolved for each request, so changing the model selection applies to the next message.
 
 ### Chitose Core and AXIOMERA Runtime
 
@@ -79,15 +79,15 @@ The emotion system is an expression-control simulation for voice, subtitles and 
 - A programmatic diagnostic snapshot and reset operation are available in the Runtime service.
 
 Current emotion implementation limits:
-- The default evaluator is conservative and deterministic; it is not yet an LLM-based emotion classifier.
-- Event classification is not yet connected to a consent-aware conversation classifier.
+- The default evaluator is conservative and deterministic. It currently does not use weather/time signals to change mood and is not yet an LLM-based background evaluator; the context/evaluator contracts are ready for that later background-session implementation.
+- Event classification is not yet connected to a consent-aware conversation classifier. Ordinary conversation-response events are ignored rather than classified as positive or negative.
 - No real weather API, indoor sensor or device source is connected by default.
 - Voice prosody, sentence-level subtitle synchronization and Live2D expression/animation adapters are not yet implemented.
 - The emotion service still needs to be wired into the desktop host lifecycle and its user settings UI.
 
 ## Current capability boundaries
 
-The following capabilities are **not implemented or not connected** in the current development branch:
+The following capabilities are **not implemented or not connected** in the current `main` branch:
 
 - Screen capture/viewing.
 - Keyboard and mouse control.
@@ -114,7 +114,7 @@ Do not interpret an interface or extension point as a completed integration. New
 7. Environmental data sources are individually enabled by the user.
 8. Emotion state is internal expression metadata and is not copied into normal conversation or ordinary memory.
 9. Proactive suggestions remain proposals; accepting a proposal does not itself execute a tool.
-10. Selected-folder access remains read-only unless a separately reviewed permissioned feature is implemented.
+10. Selected-folder preview is user-granted and read-only; it is not exposed as a model-callable tool.
 
 ## Requirements
 
@@ -139,17 +139,17 @@ GitHub Actions builds, tests and publishes a self-contained Windows x64 artifact
 
 ## Development status and verification
 
-- Phase 0 inventory and architecture notes: recorded in [PR #12](https://github.com/hsgwrun/AXIOMERA/pull/12).
-- Chitose Core / AXIOMERA Runtime foundations: [PR #13](https://github.com/hsgwrun/AXIOMERA/pull/13).
-- Emotion and background mood foundation: [PR #14](https://github.com/hsgwrun/AXIOMERA/pull/14).
-- PR #14's latest observed GitHub Actions run (run #26) completed successfully after fixing a test compile issue. This validates the CI build/test/publish workflow for that commit; it does not replace a manual Windows desktop runtime test.
-- All of these are Draft/unmerged development PRs. `main` has not been modified by this work.
+- Phase 0 inventory and architecture notes were integrated through [PR #12](https://github.com/hsgwrun/AXIOMERA/pull/12).
+- Chitose Core / AXIOMERA Runtime foundations were integrated through [PR #13](https://github.com/hsgwrun/AXIOMERA/pull/13).
+- Emotion and background mood foundation were integrated through [PR #14](https://github.com/hsgwrun/AXIOMERA/pull/14).
+- PR #14's GitHub Actions run #34 passed Release build, automated tests, win-x64 self-contained publish and artifact upload. This does not replace a manual Windows desktop runtime test.
+- PRs #1 and #8–#14 are merged into `main`. The merged code is still a foundation: voice-first interaction, emotion host integration and external-device adapters remain future work.
 
 ## Next development steps
 
-1. Integrate `EmotionBackgroundService` into the WPF host lifecycle.
+1. Integrate `EmotionBackgroundService` into the WPF host lifecycle and define explicit startup/shutdown ownership.
 2. Add persistent user settings for individual environment-source permissions and mood reset.
-3. Connect conversation event classification to the emotion evaluator without storing raw conversation text in the mood store.
+3. Add a consent-aware conversation event classifier and a separate background evaluator that combines permitted weather, time-of-day and other context without storing raw conversation text in the mood store.
 4. Implement AUTO / FAST / THINK model routing with measured model-switch and first-token behavior.
 5. Implement push-to-talk, speech-to-text and text-to-speech.
 6. Synchronize sentence-level subtitles with spoken output.
@@ -159,7 +159,7 @@ GitHub Actions builds, tests and publishes a self-contained Windows x64 artifact
 
 ## Development workflow
 
-- Keep feature work on dedicated branches and stack Draft PRs on the latest appropriate foundation branch.
-- Do not merge PRs or modify `main` without explicit user approval.
+- Keep feature work on dedicated branches and open reviewable PRs against `main`.
+- Integrate changes only after static review, passing CI and a clear statement of any remaining manual runtime checks. Direct changes to `main` require explicit user approval.
 - Do not remove working features without review.
 - Record implementation status, verification results and next steps in GitHub so future sessions can continue from the repository.
