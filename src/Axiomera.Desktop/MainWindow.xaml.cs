@@ -35,7 +35,7 @@ public partial class MainWindow : Window
 
         try
         {
-            var endpoint = ParseLocalEndpoint(EndpointTextBox.Text);
+            var endpoint = LocalEndpointParser.Parse(EndpointTextBox.Text);
             var client = new LocalModelClient(_httpClient, endpoint);
             var models = await client.ListModelsAsync(CancellationToken.None);
             if (models.Count == 0)
@@ -212,18 +212,4 @@ public partial class MainWindow : Window
         return Path.Combine(directory, "settings.json");
     }
 
-    private static Uri ParseLocalEndpoint(string value)
-    {
-        var normalized = value.Trim().TrimEnd('/') + "/";
-        if (!Uri.TryCreate(normalized, UriKind.Absolute, out var endpoint) ||
-            (endpoint.Scheme != Uri.UriSchemeHttp && endpoint.Scheme != Uri.UriSchemeHttps) ||
-            !endpoint.IsLoopback ||
-            endpoint.Query.Length > 0 ||
-            endpoint.Fragment.Length > 0)
-        {
-            throw new UriFormatException("localhost上のHTTP/HTTPSエンドポイントを指定してください。");
-        }
-
-        return endpoint;
-    }
 }
