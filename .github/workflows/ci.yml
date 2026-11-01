@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: [main, codex/bootstrap, codex/security-tests-foundation, codex/permission-audit-foundation]
+    branches: [main, codex/bootstrap, codex/security-tests-foundation, codex/permission-audit-foundation, codex/selected-folder-readonly]
   push:
     branches: [main]
 
