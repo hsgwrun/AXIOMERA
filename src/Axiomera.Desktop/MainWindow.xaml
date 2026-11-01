@@ -267,12 +267,29 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Border Grid.Column="0"
-                                Padding="9,7"
+                                Padding="8,6"
                                 CornerRadius="10"
                                 Background="#FF172431">
-                            <TextBlock Text="ファイル  ·  未許可"
-                                       FontSize="10"
-                                       Foreground="#FF9EB1BE" />
+                            <Button x:Name="FileAccessButton"
+                                    Padding="2"
+                                    Background="Transparent"
+                                    Foreground="#FF9EB1BE"
+                                    BorderThickness="0"
+                                    HorizontalContentAlignment="Stretch"
+                                    Cursor="Hand"
+                                    ToolTip="読み取りを許可するフォルダを選択"
+                                    Click="FileAccessButton_Click">
+                                <StackPanel>
+                                    <TextBlock Text="ファイル"
+                                               FontSize="10"
+                                               FontWeight="SemiBold" />
+                                    <TextBlock x:Name="FilePermissionStatusTextBlock"
+                                               Text="未許可"
+                                               Margin="0,2,0,0"
+                                               FontSize="9"
+                                               Foreground="#FF8197A7" />
+                                </StackPanel>
+                            </Button>
                         </Border>
                         <Border Grid.Column="2"
                                 Padding="9,7"
