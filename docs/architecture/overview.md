@@ -1,25 +1,33 @@
-# Initial architecture direction
+# AXIOMERA desktop architecture
 
-**Status:** Bootstrap proposal  
+**Status:** Initial proposal based on the product vision  
 **Date:** 2026-11-01
+
+## Product intent
+
+AXIOMERA is a desktop AI companion. It stays visible on the user's PC, hosts or connects to an AI runtime, and lets that AI act through local tools such as file operations and desktop input.
 
 ## Starting shape
 
-Begin with one ASP.NET Core API host and a modular codebase. This keeps the first deployable small while leaving room to separate components if real workloads require it.
+- **Desktop shell:** WPF companion window in the signed-in Windows session. The first shell is draggable and stays on top.
+- **Agent:** A local coordinator that receives a user goal, asks the model for the next step, and invokes registered AXIOMERA tools.
+- **Model runtime:** Local execution is the preferred direction. Keep the model interface replaceable so the exact runtime can be selected after checking the target PC's hardware.
+- **Tools:** File access and screen, keyboard, and mouse interaction are separate adapters. The model requests typed tool actions; it does not call operating-system APIs directly.
 
-## Boundaries
+## Autonomy and user control
 
-- Keep provider-specific API calls, authentication details, and payload translation inside integration adapters.
-- Keep orchestration and product rules independent of any one provider.
-- Keep HTTP endpoints thin: validate requests and delegate work to application code.
-- Do not commit credentials. Supply secrets through the eventual deployment environment.
+Autonomous work should be possible inside permissions the user has granted. Make active work visible, provide an immediate pause/stop control, and let the user limit file access to selected locations. Require confirmation for destructive file operations by default. Keep screen and input control off until the user enables it.
 
-## Decisions to make with the first workflow
+## Current prototype boundary
 
-- Which external system should AXIOMERA connect to first?
-- Does the first workflow need background jobs or can it complete within an HTTP request?
-- What data must be persisted, and for how long?
-- What identity and access controls are required?
-- Which operational signals are needed for failures and retries?
+The desktop shell is present. It does not load a model, read or write user files, capture the screen, or send keyboard or mouse input.
 
-Add infrastructure such as a database, queue, or distributed service boundary when the first workflow establishes a concrete need.
+## Decisions for the first functional milestone
+
+1. Which local model/runtime can run comfortably on the target PC?
+2. Should the agent and UI run in one process or should the agent be isolated?
+3. Which file locations can the first tool access?
+4. What exact desktop actions should the first mouse/keyboard tool support?
+5. How should the user pause, stop, inspect, and undo an action?
+
+Add integrations after a concrete workflow is chosen.

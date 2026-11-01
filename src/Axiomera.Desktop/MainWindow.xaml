@@ -1,0 +1,205 @@
+<Window x:Class="Axiomera.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AXIOMERA"
+        Width="380"
+        Height="590"
+        MinWidth="350"
+        MinHeight="540"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="True"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen">
+    <Grid Margin="10">
+        <Border Background="#F2141E2C"
+                BorderBrush="#FF2A3A4C"
+                BorderThickness="1"
+                CornerRadius="28">
+            <Grid Margin="24">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0"
+                      Margin="0,0,0,16"
+                      MouseLeftButtonDown="DragHandle_MouseLeftButtonDown">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="36"
+                                Height="36"
+                                CornerRadius="18"
+                                Background="#FF173B46"
+                                BorderBrush="#FF37D9C2"
+                                BorderThickness="1">
+                            <TextBlock Text="A"
+                                       FontSize="18"
+                                       FontWeight="Bold"
+                                       Foreground="#FF86F2DF"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="AXIOMERA"
+                                       FontSize="14"
+                                       FontWeight="Bold"
+                                       Foreground="#FFF1F7FA" />
+                            <TextBlock Text="DESKTOP COMPANION"
+                                       Margin="0,2,0,0"
+                                       FontSize="9"
+                                       CharacterSpacing="160"
+                                       Foreground="#FF7F97A8" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Button Grid.Column="1"
+                            Width="30"
+                            Height="30"
+                            Content="×"
+                            FontSize="19"
+                            Foreground="#FFB8C7D2"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Cursor="Hand"
+                            ToolTip="閉じる"
+                            Click="CloseButton_Click" />
+                </Grid>
+
+                <StackPanel Grid.Row="1"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                    <Grid Width="190" Height="190" Margin="0,4,0,20">
+                        <Ellipse Fill="#221AD9C2" />
+                        <Ellipse Margin="13"
+                                 Fill="#FF142B3A"
+                                 Stroke="#FF2B5964"
+                                 StrokeThickness="1" />
+                        <Ellipse Margin="25"
+                                 Fill="#FF1B3B49"
+                                 Stroke="#FF3C7C79"
+                                 StrokeThickness="1" />
+                        <StackPanel Orientation="Horizontal"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center">
+                            <Ellipse Width="12"
+                                     Height="16"
+                                     Margin="0,0,18,0"
+                                     Fill="#FF9AFAE6" />
+                            <Ellipse Width="12"
+                                     Height="16"
+                                     Fill="#FF9AFAE6" />
+                        </StackPanel>
+                        <Border Width="30"
+                                Height="4"
+                                Margin="0,34,0,0"
+                                CornerRadius="2"
+                                Background="#FF55CEB8"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center" />
+                    </Grid>
+
+                    <TextBlock Text="こんにちは、AXIOMERAです。"
+                               FontSize="18"
+                               FontWeight="SemiBold"
+                               Foreground="#FFF1F7FA"
+                               HorizontalAlignment="Center" />
+                    <TextBlock Text="パソコンの中で一緒に動くAI"
+                               Margin="0,7,0,0"
+                               FontSize="12"
+                               Foreground="#FF9EB1BE"
+                               HorizontalAlignment="Center" />
+                </StackPanel>
+
+                <Border Grid.Row="2"
+                        Margin="0,8,0,12"
+                        Padding="14,12"
+                        CornerRadius="14"
+                        Background="#FF172431"
+                        BorderBrush="#FF293C4A"
+                        BorderThickness="1">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="8"
+                                     Height="8"
+                                     Margin="0,0,9,0"
+                                     Fill="#FFF2B96F"
+                                     VerticalAlignment="Center" />
+                            <TextBlock Text="AIエンジン未接続"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="#FFE6EDF2" />
+                        </StackPanel>
+                        <TextBlock Text="ローカルAIを接続すると、会話やPC操作を始められます。"
+                                   Margin="17,7,0,0"
+                                   TextWrapping="Wrap"
+                                   FontSize="11"
+                                   LineHeight="17"
+                                   Foreground="#FF9EB1BE" />
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Grid.Row="3">
+                    <TextBlock Text="操作ツール"
+                               Margin="2,0,0,8"
+                               FontSize="10"
+                               FontWeight="SemiBold"
+                               Foreground="#FF8197A7" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0"
+                                Padding="10,9"
+                                CornerRadius="11"
+                                Background="#FF172431">
+                            <StackPanel>
+                                <TextBlock Text="ファイル"
+                                           FontSize="10"
+                                           Foreground="#FF9EB1BE" />
+                                <TextBlock Text="未許可"
+                                           Margin="0,4,0,0"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="#FFE6EDF2" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="2"
+                                Padding="10,9"
+                                CornerRadius="11"
+                                Background="#FF172431">
+                            <StackPanel>
+                                <TextBlock Text="画面・マウス"
+                                           FontSize="10"
+                                           Foreground="#FF9EB1BE" />
+                                <TextBlock Text="未許可"
+                                           Margin="0,4,0,0"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="#FFE6EDF2" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <TextBlock Text="ウィンドウ上部をドラッグして移動できます"
+                               Margin="0,12,0,0"
+                               FontSize="10"
+                               Foreground="#FF718897"
+                               HorizontalAlignment="Center" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

@@ -1,41 +1,33 @@
-# AXIOMERA
+# AXIOMERA Integrated System
 
-AXIOMERA Integrated System is a centralized AI-driven integration platform.
+AXIOMERA is a Windows desktop companion for an AI that lives on the user's PC and can work through explicitly enabled local tools.
 
-## Project status
+## Product direction
 
-This repository contains the initial .NET API bootstrap. Product scope, the first external integration, identity model, and persistence strategy are still to be defined.
+- Keep the AI companion visible on the desktop.
+- Run the agent and, as the first option, its model locally.
+- Let the agent work with files and desktop input through AXIOMERA tools.
+- Keep each tool's permissions visible and user-controlled.
 
-## Repository layout
+## Current status
 
-- `src/Axiomera.Api` — ASP.NET Core API host
-- `docs/architecture` — initial architecture direction and open design decisions
+The repository contains the first desktop shell: a small, draggable, always-on-top WPF window. The AI runtime and file, screen, keyboard, and mouse tools are not connected yet. Their permission model and integration points are outlined in [the architecture overview](docs/architecture/overview.md).
 
 ## Requirements
 
+- Windows
 - .NET 10 SDK (LTS)
 
 ## Run locally
 
-```sh
-dotnet run --project src/Axiomera.Api/Axiomera.Api.csproj -- --urls http://localhost:5000
+```powershell
+dotnet run --project src/Axiomera.Desktop/Axiomera.Desktop.csproj
 ```
 
-The API exposes:
+## Build
 
-- `GET /` — service name and running status
-- `GET /healthz` — process health check
-
-For example:
-
-```sh
-curl http://localhost:5000/healthz
+```powershell
+dotnet build AXIOMERA.slnx --configuration Release
 ```
 
-## Architecture
-
-The starting point is one API host. Keep provider-specific integration code behind adapters and introduce additional modules when a real workflow needs them. See [the architecture overview](docs/architecture/overview.md).
-
-## Development
-
-The GitHub Actions workflow builds the solution for pull requests and pushes to `main`. Tests and integrations will be added with the first defined product workflow.
+GitHub Actions builds the Windows desktop solution for pull requests and pushes to `main`.
