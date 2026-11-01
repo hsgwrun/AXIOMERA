@@ -13,6 +13,7 @@ public sealed class ChitoseRuntimeFoundationTests
     {
         var provider = new CapturingProvider();
         var memory = new FakeMemoryStore();
+        await memory.SaveAsync("preference", "列車旅行が好き", 3, CancellationToken.None);
         var agent = new ChitoseAgent(provider, memory, new PersonaProfile("千歳冬音", "あなたは千歳冬音です。"));
 
         var response = await agent.ReplyAsync(
