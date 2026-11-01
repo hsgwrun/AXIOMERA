@@ -49,7 +49,7 @@ public partial class MainWindow : Window
         var folderPath = dialog.FolderName;
         var confirmation = MessageBox.Show(
             this,
-            $"次のフォルダ内にある対応テキストファイルを、AXIOMERAで読み取れるようにします。\\n\\n{folderPath}\\n\\n書き込みや削除はできません。許可しますか？",
+            $"次のフォルダ内にある対応テキストファイルを、AXIOMERAで読み取れるようにします。\n\n{folderPath}\n\n書き込みや削除はできません。許可しますか？",
             "フォルダ読み取り権限の確認",
             MessageBoxButton.OKCancel,
             MessageBoxImage.Warning);
@@ -98,7 +98,7 @@ public partial class MainWindow : Window
             FilePermissionStatusTextBlock.Text = "未許可";
             MessageBox.Show(
                 this,
-                $"フォルダを許可できませんでした。\\n{exception.Message}",
+                $"フォルダを許可できませんでした。\n{exception.Message}",
                 "フォルダを開けません",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
