@@ -12,6 +12,7 @@ public partial class FileAccessWindow : Window
     private readonly IAuditSink _auditSink;
     private readonly Guid _correlationId;
     private bool _revoked;
+    private CancellationTokenSource? _activeRead;
 
     public ObservableCollection<SelectedFile> Files { get; } = new();
 
@@ -55,19 +56,39 @@ public partial class FileAccessWindow : Window
             return;
         }
 
-        await ReadFileAsync(file);
+        _activeRead?.Cancel();
+        var cancellation = new CancellationTokenSource();
+        _activeRead = cancellation;
+
+        try
+        {
+            await ReadFileAsync(file, cancellation.Token);
+        }
+        finally
+        {
+            if (ReferenceEquals(_activeRead, cancellation))
+            {
+                _activeRead = null;
+            }
+
+            cancellation.Dispose();
+        }
     }
 
-    private async Task ReadFileAsync(SelectedFile file)
+    private async Task ReadFileAsync(SelectedFile file, CancellationToken cancellationToken)
     {
         PreviewTextBox.Text = "読み込み中...";
         try
         {
             await WriteAuditAsync(AuditEventKind.OperationStarted, "started");
-            var content = await _reader.ReadTextFileAsync(file.Name, CancellationToken.None);
+            var content = await _reader.ReadTextFileAsync(file.Name, cancellationToken);
             PreviewTextBox.Text = content;
             StatusTextBlock.Text = $"{file.Name} · 読み込み完了";
             await WriteAuditAsync(AuditEventKind.OperationCompleted, "completed");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            await WriteAuditAsync(AuditEventKind.OperationCancelled, "cancelled");
         }
         catch (UnauthorizedAccessException exception)
         {
@@ -103,6 +124,7 @@ public partial class FileAccessWindow : Window
         }
 
         _revoked = true;
+        _activeRead?.Cancel();
         _reader.Revoke();
         await WriteAuditAsync(AuditEventKind.PermissionRevoked, "revoked");
         AccessRevoked?.Invoke(this, EventArgs.Empty);
