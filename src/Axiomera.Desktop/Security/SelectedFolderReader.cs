@@ -110,6 +110,12 @@ public sealed class SelectedFolderReader
             bufferSize: 4096,
             useAsync: true);
 
+        // Re-check after opening: FileShare.Read prevents replacement while the handle is in use.
+        if ((File.GetAttributes(fullPath) & FileAttributes.ReparsePoint) != 0)
+        {
+            throw new UnauthorizedAccessException("Symbolic links and junctions cannot be read.");
+        }
+
         if (stream.Length > MaximumFileSizeBytes)
         {
             throw new InvalidDataException($"Files larger than {MaximumFileSizeBytes} bytes cannot be read.");
