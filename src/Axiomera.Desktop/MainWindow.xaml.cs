@@ -10,7 +10,7 @@ namespace Axiomera.Desktop;
 public partial class MainWindow : Window
 {
     private const string DefaultEndpoint = "http://127.0.0.1:1234/v1";
-    private readonly HttpClient _httpClient = new()
+    private readonly HttpClient _httpClient = new(LocalModelClient.CreateHttpMessageHandler())
     {
         Timeout = TimeSpan.FromMinutes(3)
     };
