@@ -20,9 +20,9 @@ public sealed class DefaultEmotionEvaluator : IEmotionEvaluator
         ArgumentNullException.ThrowIfNull(sanitizedEventKinds);
         cancellationToken.ThrowIfCancellationRequested();
 
-        // Environment observations are context, not a deterministic "mood command".
-        // Only explicitly defined application events make a bounded adjustment.
         var next = currentMood;
+        // Neutral observation is deliberately the default. Event-specific signals
+        // may nudge a mood, but weather/time are never assigned a fixed valence.
         foreach (var eventKind in sanitizedEventKinds)
         {
             next = eventKind switch
