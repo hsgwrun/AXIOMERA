@@ -1,4 +1,5 @@
 using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
@@ -10,6 +11,13 @@ internal sealed class LocalModelClient(HttpClient httpClient, Uri baseAddress)
     private const string SystemPrompt =
         "You are AXIOMERA, a local desktop AI companion. Reply in the user's language. " +
         "This build has no computer-operation tools connected, so do not claim to edit files or control the desktop.";
+
+    internal static HttpMessageHandler CreateHttpMessageHandler() =>
+        new HttpClientHandler
+        {
+            // Never forward chat prompts or authorization headers to a redirect target.
+            AllowAutoRedirect = false
+        };
 
     public async Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken cancellationToken)
     {
