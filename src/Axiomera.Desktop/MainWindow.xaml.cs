@@ -26,7 +26,6 @@ public partial class MainWindow : Window
     private readonly MemoryApprovalService _memoryApprovalService;
     private readonly ProactiveProposalService _proactiveProposalService;
     private readonly ToolExecutor _toolExecutor;
-    private AgentRuntime? _agentRuntime;
     private SelectedFolderReader? _selectedFolderReader;
     private FileAccessWindow? _fileAccessWindow;
     private readonly HttpClient _httpClient = new(LocalModelClient.CreateHttpMessageHandler())
@@ -190,12 +189,6 @@ public partial class MainWindow : Window
                 : models[0];
             ModelComboBox.IsEnabled = true;
             _modelClient = client;
-            _agentRuntime = new AgentRuntime(
-                new ChitoseAgent(
-                    new LocalModelProviderAdapter(client, (string)ModelComboBox.SelectedItem!),
-                    _memoryStore,
-                    PersonaProfile.Default),
-                _eventBus);
             ConnectionStatusTextBlock.Text = $"接続済み · {models.Count}モデル";
             ConnectionStatusTextBlock.Foreground = System.Windows.Media.Brushes.LightGreen;
             SaveSettings();
@@ -258,20 +251,27 @@ public partial class MainWindow : Window
             var conversation = Messages
                 .Select(message => new ConversationMessage(message.Role, message.Content))
                 .ToArray();
-            var runtime = _agentRuntime ?? throw new InvalidOperationException("千歳Coreが初期化されていません。");
+            var runtime = new AgentRuntime(
+                new ChitoseAgent(
+                    new LocalModelProviderAdapter(
+                        _modelClient,
+                        () => ModelComboBox.SelectedItem as string ?? string.Empty),
+                    _memoryStore,
+                    PersonaProfile.Default),
+                _eventBus);
             var reply = await runtime.ReplyAsync(conversation, cancellation.Token);
             Messages.Add(new ChatMessage("千歳冬音", "assistant", reply));
             ConnectionStatusTextBlock.Text = "接続済み";
         }
         catch (OperationCanceledException)
         {
-            Messages.Add(new ChatMessage("AXIOMERA", "assistant", "応答を停止しました。"));
+            Messages.Add(new ChatMessage("千歳冬音", "assistant", "応答を停止しました。"));
             ConnectionStatusTextBlock.Text = "応答を停止しました";
         }
         catch (Exception exception) when (
-            exception is HttpRequestException or TaskCanceledException or InvalidDataException or JsonException)
+            exception is HttpRequestException or TaskCanceledException or InvalidDataException or IOException or UnauthorizedAccessException or InvalidOperationException or JsonException)
         {
-            Messages.Add(new ChatMessage("AXIOMERA", "assistant", $"ローカルAIの応答に失敗しました: {exception.Message}"));
+            Messages.Add(new ChatMessage("千歳冬音", "assistant", $"ローカルAIの応答に失敗しました: {exception.Message}"));
             ConnectionStatusTextBlock.Text = "ローカルAIの応答に失敗しました";
         }
         finally
