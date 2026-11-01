@@ -88,6 +88,26 @@ public sealed class EmotionSystemTests
     }
 
     [Fact]
+    public async Task OrdinaryConversationResponse_DoesNotInferPositiveEmotion()
+    {
+        var bus = new InMemoryEventBus();
+        var store = new InMemoryEmotionStore();
+        var service = new EmotionBackgroundService(
+            bus, store, new FixedContextProvider(), new DefaultEmotionEvaluator(),
+            new EmotionOptions(TimeSpan.FromDays(1), TimeSpan.Zero, 0.08, false));
+
+        await service.StartAsync();
+        await bus.PublishAsync(
+            new RuntimeEvent("ConversationResponded", DateTimeOffset.UtcNow, Guid.NewGuid(),
+                new Dictionary<string, string> { ["provider"] = "configured-llm" }),
+            CancellationToken.None);
+        await service.EvaluateNowAsync();
+
+        Assert.Equal(0, service.GetDiagnosticSnapshot().Mood!.Baseline.Joy);
+        await service.DisposeAsync();
+    }
+
+    [Fact]
     public async Task SessionEmotion_IsEphemeralAndDoesNotChangePersistentMood()
     {
         var bus = new InMemoryEventBus();
