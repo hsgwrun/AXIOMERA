@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: [main, codex/bootstrap, codex/security-tests-foundation, codex/permission-audit-foundation, codex/selected-folder-readonly, codex/chitose-core-phase0-inventory]
+    branches: [main, codex/bootstrap, codex/security-tests-foundation, codex/permission-audit-foundation, codex/selected-folder-readonly, codex/chitose-core-phase0-inventory, codex/chitose-core-phase1-4, codex/chitose-emotion-background]
   push:
     branches: [main]
 
