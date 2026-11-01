@@ -1,22 +1,25 @@
 # AXIOMERA Integrated System
 
-AXIOMERA is a Windows desktop companion for an AI that lives on the user's PC and can work through explicitly enabled local tools.
+AXIOMERA is a Windows desktop companion for an AI that lives on the user's PC and works through AXIOMERA tools.
 
 ## Product direction
 
 - Keep the AI companion visible on the desktop.
-- Run the agent and, as the first option, its model locally.
-- Let the agent work with files and desktop input through AXIOMERA tools.
-- Keep each tool's permissions visible and user-controlled.
+- Run the AI locally on the PC.
+- Let the AI work with files and desktop input through user-enabled local tools.
+- Keep tool permissions visible and user-controlled.
 
 ## Current status
 
-The repository contains the first desktop shell: a small, draggable, always-on-top WPF window. The AI runtime and file, screen, keyboard, and mouse tools are not connected yet. Their permission model and integration points are outlined in [the architecture overview](docs/architecture/overview.md).
+The first desktop shell now includes chat with a local OpenAI-compatible model server. By default it connects to `http://127.0.0.1:1234/v1`; the endpoint must stay on localhost. The AI runtime is managed separately. File, screen, keyboard, and mouse tools are not connected yet.
+
+For example, LM Studio can serve a loaded local model through an OpenAI-compatible local API. Start its server, then connect from AXIOMERA and select a model.
 
 ## Requirements
 
 - Windows
 - .NET 10 SDK (LTS)
+- A local OpenAI-compatible inference server with at least one loaded model
 
 ## Run locally
 
