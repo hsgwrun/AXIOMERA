@@ -19,7 +19,7 @@ public partial class MainWindow : Window
 {
     private const string DefaultEndpoint = "http://127.0.0.1:1234/v1";
     private readonly PermissionService _permissionService = new();
-    private readonly IAuditSink _auditSink = new JsonLinesAuditSink(GetAuditPath());
+    private readonly JsonLinesAuditSink _auditSink = new(GetAuditPath());
     private readonly EmergencyStopController _emergencyStop = new();
     private readonly InMemoryEventBus _eventBus = new();
     private readonly JsonlMemoryStore _memoryStore = new(GetMemoryPath());
