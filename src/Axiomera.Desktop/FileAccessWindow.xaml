@@ -26,7 +26,13 @@
             <Border Grid.Column="0" Padding="12" CornerRadius="14" Background="#FF172431">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="ファイル一覧" Margin="0,0,0,8" FontWeight="SemiBold"/>
-                    <ListBox x:Name="FileListBox" ItemsSource="{Binding Files}" Background="#FF101A25" Foreground="#FFE6EDF2" SelectionChanged="FileListBox_SelectionChanged"/>
+                    <ListBox x:Name="FileListBox" ItemsSource="{Binding Files}" Background="#FF101A25" Foreground="#FFE6EDF2" SelectionChanged="FileListBox_SelectionChanged">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Name}" Margin="4,6" FontSize="11"/>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
                 </DockPanel>
             </Border>
             <Border Grid.Column="2" Padding="12" CornerRadius="14" Background="#FF172431">
