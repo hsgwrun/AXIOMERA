@@ -128,6 +128,7 @@ public sealed class EmotionSystemTests
     {
         public override DateTimeOffset GetUtcNow() => now.ToUniversalTime();
         public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.CreateCustomTimeZone("test", TimeSpan.FromHours(9), "test", "test");
+        public override DateTimeOffset GetLocalNow() => now;
     }
 
     private sealed class FixedContextProvider : IEmotionContextProvider
