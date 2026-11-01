@@ -9,9 +9,9 @@ public interface IEnvironmentPermissionGate
 }
 
 /// <summary>
-/// Combines a local clock with individually enabled context sources. A source
-/// returns null when unavailable; the provider never scans devices or resolves
-/// the user's location on its own.
+/// Combines local calendar context with individually enabled sources. A source
+/// returns null when unavailable; the provider never scans devices or probes
+/// a network by itself.
 /// </summary>
 public sealed class PermissionedEmotionContextProvider(
     IEnvironmentPermissionGate permissions,
@@ -22,6 +22,8 @@ public sealed class PermissionedEmotionContextProvider(
 
     public async Task<EmotionContext> GetContextAsync(CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(permissions);
+        ArgumentNullException.ThrowIfNull(sources);
         var now = _timeProvider.GetLocalNow();
         var signals = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
