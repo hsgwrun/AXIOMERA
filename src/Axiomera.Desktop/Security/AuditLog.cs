@@ -1,4 +1,6 @@
+using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Axiomera.Desktop.Security;
 
@@ -34,6 +36,11 @@ public interface IAuditSink
 /// </summary>
 public sealed class JsonLinesAuditSink(string filePath) : IAuditSink
 {
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        Converters = { new JsonStringEnumConverter() }
+    };
+
     private readonly SemaphoreSlim _writeLock = new(1, 1);
 
     public async Task WriteAsync(AuditRecord record, CancellationToken cancellationToken)
@@ -47,7 +54,7 @@ public sealed class JsonLinesAuditSink(string filePath) : IAuditSink
             Directory.CreateDirectory(directory);
         }
 
-        var line = JsonSerializer.Serialize(record) + Environment.NewLine;
+        var line = JsonSerializer.Serialize(record, JsonOptions) + Environment.NewLine;
 
         await _writeLock.WaitAsync(cancellationToken);
         try
