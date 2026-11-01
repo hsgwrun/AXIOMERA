@@ -141,8 +141,9 @@ public sealed class EmotionBackgroundService : IAsyncDisposable
             try
             {
                 var evaluated = await _evaluator.EvaluateAsync(decayed, context, eventKinds, cancellationToken);
-                _mood = new PersistentMood(evaluated.Normalize(), now);
-                await _store.SaveMoodAsync(_mood, cancellationToken);
+                var nextMood = new PersistentMood(evaluated.Normalize(), now);
+                await _store.SaveMoodAsync(nextMood, cancellationToken);
+                _mood = nextMood;
                 _lastEvaluationAt = now;
             }
             catch
