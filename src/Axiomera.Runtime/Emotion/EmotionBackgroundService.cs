@@ -1,0 +1,198 @@
+using System.Collections.Concurrent;
+using Chitose.Core.Emotion;
+using Axiomera.Runtime.Events;
+
+namespace Axiomera.Runtime.Emotion;
+
+/// <summary>
+/// Background mood coordinator. Conversation events and important runtime
+/// events enqueue sanitized event kinds; a timer applies elapsed-time decay.
+/// Failures are isolated so the foreground conversation remains available.
+/// </summary>
+public sealed class EmotionBackgroundService : IAsyncDisposable
+{
+    private readonly IEventBus _events;
+    private readonly IEmotionStateStore _store;
+    private readonly IEmotionContextProvider _contextProvider;
+    private readonly IEmotionEvaluator _evaluator;
+    private readonly IEmotionExpressionSink? _expressionSink;
+    private readonly EmotionOptions _options;
+    private readonly ConcurrentQueue<string> _pendingEventKinds = new();
+    private readonly SemaphoreSlim _evaluationGate = new(1, 1);
+    private readonly CancellationTokenSource _shutdown = new();
+    private IDisposable? _subscription;
+    private Task? _timerTask;
+    private PersistentMood? _mood;
+    private SessionEmotion? _sessionEmotion;
+    private DateTimeOffset _lastEvaluationAt = DateTimeOffset.MinValue;
+    private int _started;
+
+    public EmotionBackgroundService(
+        IEventBus events,
+        IEmotionStateStore store,
+        IEmotionContextProvider contextProvider,
+        IEmotionEvaluator evaluator,
+        EmotionOptions? options = null,
+        IEmotionExpressionSink? expressionSink = null)
+    {
+        _events = events ?? throw new ArgumentNullException(nameof(events));
+        _store = store ?? throw new ArgumentNullException(nameof(store));
+        _contextProvider = contextProvider ?? throw new ArgumentNullException(nameof(contextProvider));
+        _evaluator = evaluator ?? throw new ArgumentNullException(nameof(evaluator));
+        _options = (options ?? EmotionOptions.Default).Validate();
+        _expressionSink = expressionSink;
+    }
+
+    public async Task StartAsync(CancellationToken cancellationToken = default)
+    {
+        if (Interlocked.Exchange(ref _started, 1) != 0)
+            return;
+
+        _mood = await _store.LoadMoodAsync(cancellationToken)
+            ?? new PersistentMood(new EmotionVector(), DateTimeOffset.UtcNow);
+        _subscription = _events.Subscribe(OnRuntimeEventAsync);
+
+        if (_options.EnableAutomaticEvaluation)
+            _timerTask = RunTimerAsync(_shutdown.Token);
+    }
+
+    /// <summary>Updates short-lived emotion for the active conversation only.</summary>
+    public async Task SetSessionEmotionAsync(
+        Guid sessionId,
+        EmotionVector emotion,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(emotion);
+        _sessionEmotion = new SessionEmotion(emotion.Normalize(), DateTimeOffset.UtcNow, sessionId);
+        await PublishExpressionAsync(cancellationToken);
+    }
+
+    public async Task ClearSessionEmotionAsync(CancellationToken cancellationToken = default)
+    {
+        _sessionEmotion = null;
+        await PublishExpressionAsync(cancellationToken);
+    }
+
+    /// <summary>Returns a diagnostic snapshot only; it is not injected into chat responses.</summary>
+    public (PersistentMood? Mood, SessionEmotion? Session) GetDiagnosticSnapshot() =>
+        (_mood, _sessionEmotion);
+
+    public async Task ResetAsync(CancellationToken cancellationToken = default)
+    {
+        await _evaluationGate.WaitAsync(cancellationToken);
+        try
+        {
+            await _store.ResetMoodAsync(cancellationToken);
+            _mood = new PersistentMood(new EmotionVector(), DateTimeOffset.UtcNow);
+            _sessionEmotion = null;
+            while (_pendingEventKinds.TryDequeue(out _)) { }
+            await PublishExpressionAsync(cancellationToken);
+        }
+        finally
+        {
+            _evaluationGate.Release();
+        }
+    }
+
+    public async Task EvaluateNowAsync(CancellationToken cancellationToken = default)
+    {
+        await _evaluationGate.WaitAsync(cancellationToken);
+        try
+        {
+            var now = DateTimeOffset.UtcNow;
+            if (now - _lastEvaluationAt < _options.MinimumEvaluationInterval)
+                return;
+
+            _mood ??= await _store.LoadMoodAsync(cancellationToken)
+                ?? new PersistentMood(new EmotionVector(), now);
+
+            var elapsedHours = Math.Max(0, (now - _mood.UpdatedAt).TotalHours);
+            var decayed = Decay(_mood.Baseline, elapsedHours * _options.DecayPerHour);
+            var context = await _contextProvider.GetContextAsync(cancellationToken);
+            var eventKinds = new List<string>();
+            while (_pendingEventKinds.TryDequeue(out var eventKind))
+                eventKinds.Add(eventKind);
+
+            var evaluated = await _evaluator.EvaluateAsync(decayed, context, eventKinds, cancellationToken);
+            _mood = new PersistentMood(evaluated.Normalize(), now);
+            await _store.SaveMoodAsync(_mood, cancellationToken);
+            _lastEvaluationAt = now;
+            await PublishExpressionAsync(cancellationToken);
+        }
+        finally
+        {
+            _evaluationGate.Release();
+        }
+    }
+
+    private ValueTask OnRuntimeEventAsync(RuntimeEvent runtimeEvent, CancellationToken cancellationToken)
+    {
+        if (runtimeEvent.Name is "ConversationResponded" or "ImportantEventOccurred")
+            _pendingEventKinds.Enqueue(SanitizeEventKind(runtimeEvent));
+        return ValueTask.CompletedTask;
+    }
+
+    private static string SanitizeEventKind(RuntimeEvent runtimeEvent)
+    {
+        if (runtimeEvent.Name == "ConversationResponded")
+            return "ConversationPositive";
+
+        if (runtimeEvent.Data.TryGetValue("kind", out var kind) &&
+            kind is "ConversationPositive" or "ConversationDifficult" or "ConversationSurprising")
+            return kind;
+
+        return "Other";
+    }
+
+    private async Task RunTimerAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(_options.DecayInterval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                try { await EvaluateNowAsync(cancellationToken); }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { break; }
+                catch { /* Background evaluation must never terminate foreground chat. */ }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+    }
+
+    private async Task PublishExpressionAsync(CancellationToken cancellationToken)
+    {
+        if (_expressionSink is null)
+            return;
+
+        var mood = _mood?.Baseline ?? new EmotionVector();
+        var emotion = _sessionEmotion?.Current ?? mood;
+        await _expressionSink.ApplyAsync(new ExpressionSnapshot(emotion, DateTimeOffset.UtcNow).Normalize(), cancellationToken);
+    }
+
+    private static EmotionVector Decay(EmotionVector vector, double amount)
+    {
+        var delta = (int)Math.Ceiling(Math.Clamp(amount, 0, 100));
+        return new EmotionVector(
+            TowardZero(vector.Joy, delta), TowardZero(vector.Anger, delta),
+            TowardZero(vector.Sadness, delta), TowardZero(vector.Amusement, delta),
+            TowardZero(vector.Surprise, delta), TowardZero(vector.Trust, delta),
+            TowardZero(vector.Confusion, delta), TowardZero(vector.Shyness, delta),
+            TowardZero(vector.Excitement, delta), TowardZero(vector.Concern, delta));
+    }
+
+    private static int TowardZero(int value, int delta) =>
+        value > 0 ? Math.Max(0, value - delta) : value < 0 ? Math.Min(0, value + delta) : 0;
+
+    public async ValueTask DisposeAsync()
+    {
+        _subscription?.Dispose();
+        _shutdown.Cancel();
+        if (_timerTask is not null)
+        {
+            try { await _timerTask; }
+            catch (OperationCanceledException) { }
+        }
+        _shutdown.Dispose();
+        _evaluationGate.Dispose();
+    }
+}
