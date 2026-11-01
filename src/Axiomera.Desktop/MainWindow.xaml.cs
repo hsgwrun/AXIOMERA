@@ -4,12 +4,18 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Input;
+using Microsoft.Win32;
+using Axiomera.Desktop.Security;
 
 namespace Axiomera.Desktop;
 
 public partial class MainWindow : Window
 {
     private const string DefaultEndpoint = "http://127.0.0.1:1234/v1";
+    private readonly PermissionService _permissionService = new();
+    private readonly IAuditSink _auditSink = new JsonLinesAuditSink(GetAuditPath());
+    private SelectedFolderReader? _selectedFolderReader;
+    private FileAccessWindow? _fileAccessWindow;
     private readonly HttpClient _httpClient = new(LocalModelClient.CreateHttpMessageHandler())
     {
         Timeout = TimeSpan.FromMinutes(3)
@@ -25,6 +31,109 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = this;
         RestoreSettings();
+    }
+
+    private async void FileAccessButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "読み取りを許可するフォルダを選択",
+            Multiselect = false
+        };
+
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        var folderPath = dialog.FolderName;
+        var confirmation = MessageBox.Show(
+            this,
+            $"次のフォルダ内にある対応テキストファイルを、AXIOMERAで読み取れるようにします。\\n\\n{folderPath}\\n\\n書き込みや削除はできません。許可しますか？",
+            "フォルダ読み取り権限の確認",
+            MessageBoxButton.OKCancel,
+            MessageBoxImage.Warning);
+
+        if (confirmation != MessageBoxResult.OK)
+        {
+            return;
+        }
+
+        try
+        {
+            _fileAccessWindow?.Close();
+            _fileAccessWindow = null;
+
+            var reader = SelectedFolderReader.Grant(_permissionService, folderPath);
+            _selectedFolderReader = reader;
+            var correlationId = Guid.NewGuid();
+
+            await WriteAuditAsync(
+                AuditEventKind.PermissionGranted,
+                PermissionKind.SelectedFolderRead,
+                "granted",
+                correlationId);
+
+            var window = new FileAccessWindow(reader, _auditSink, correlationId)
+            {
+                Owner = this
+            };
+            window.AccessRevoked += (_, _) =>
+            {
+                if (ReferenceEquals(_selectedFolderReader, reader))
+                {
+                    _selectedFolderReader = null;
+                    FilePermissionStatusTextBlock.Text = "未許可";
+                }
+            };
+
+            _fileAccessWindow = window;
+            FilePermissionStatusTextBlock.Text = "読み取り許可";
+            window.Show();
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            _selectedFolderReader = null;
+            FilePermissionStatusTextBlock.Text = "未許可";
+            MessageBox.Show(
+                this,
+                $"フォルダを許可できませんでした。\\n{exception.Message}",
+                "フォルダを開けません",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+    }
+
+    private async Task WriteAuditAsync(
+        AuditEventKind eventKind,
+        PermissionKind permission,
+        string result,
+        Guid correlationId)
+    {
+        var record = new AuditRecord(
+            DateTimeOffset.UtcNow,
+            eventKind,
+            permission,
+            result,
+            correlationId);
+
+        try
+        {
+            await _auditSink.WriteAsync(record, CancellationToken.None);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            FilePermissionStatusTextBlock.Text = "監査ログ書込エラー";
+        }
+    }
+
+    private static string GetAuditPath()
+    {
+        var directory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "AXIOMERA");
+        return Path.Combine(directory, "audit.jsonl");
     }
 
     private async void ConnectButton_Click(object sender, RoutedEventArgs e)
@@ -158,6 +267,8 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _activeRequest?.Cancel();
+        _selectedFolderReader?.Revoke();
+        _fileAccessWindow?.Close();
         _httpClient.Dispose();
         base.OnClosed(e);
     }
