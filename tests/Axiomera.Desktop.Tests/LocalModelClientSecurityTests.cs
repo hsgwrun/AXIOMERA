@@ -35,6 +35,27 @@ public sealed class LocalModelClientSecurityTests
         Assert.Equal(1, handler.RequestCount);
     }
 
+    [Theory]
+    [InlineData("http://127.0.0.1:1234/v1", "http://127.0.0.1:1234/v1/")]
+    [InlineData("https://localhost:5001/api/", "https://localhost:5001/api/")]
+    [InlineData("http://[::1]:8080/v1", "http://[::1]:8080/v1/")]
+    public void Parse_AcceptsLoopbackHttpEndpoints(string input, string expected)
+    {
+        Assert.Equal(new Uri(expected), LocalEndpointParser.Parse(input));
+    }
+
+    [Theory]
+    [InlineData("http://example.com/v1")]
+    [InlineData("https://192.0.2.10/v1")]
+    [InlineData("ftp://127.0.0.1/v1")]
+    [InlineData("http://127.0.0.1/v1?token=secret")]
+    [InlineData("http://127.0.0.1/v1#fragment")]
+    [InlineData("")]
+    public void Parse_RejectsUnsafeOrInvalidEndpoints(string input)
+    {
+        Assert.Throws<UriFormatException>(() => LocalEndpointParser.Parse(input));
+    }
+
     private sealed class StubHttpMessageHandler(
         Func<HttpRequestMessage, HttpResponseMessage> responseFactory) : HttpMessageHandler
     {
