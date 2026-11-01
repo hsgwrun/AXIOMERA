@@ -1,10 +1,12 @@
+using Axiomera.Runtime.Tools;
+
 namespace Axiomera.Desktop.Security;
 
 /// <summary>
 /// Shared cancellation source for active model and tool operations.
 /// Reset is explicit and must be initiated by the user-facing application layer.
 /// </summary>
-public sealed class EmergencyStopController : IDisposable
+public sealed class EmergencyStopController : IDisposable, IEmergencyStopSignal
 {
     private readonly object _sync = new();
     private CancellationTokenSource _source = new();
