@@ -6,6 +6,12 @@ using System.Windows;
 using System.Windows.Input;
 using Microsoft.Win32;
 using Axiomera.Desktop.Security;
+using Chitose.Core;
+using Axiomera.Runtime;
+using Axiomera.Runtime.Events;
+using Axiomera.Runtime.Memory;
+using Axiomera.Runtime.Proactive;
+using Axiomera.Runtime.Tools;
 
 namespace Axiomera.Desktop;
 
@@ -14,6 +20,13 @@ public partial class MainWindow : Window
     private const string DefaultEndpoint = "http://127.0.0.1:1234/v1";
     private readonly PermissionService _permissionService = new();
     private readonly IAuditSink _auditSink = new JsonLinesAuditSink(GetAuditPath());
+    private readonly EmergencyStopController _emergencyStop = new();
+    private readonly InMemoryEventBus _eventBus = new();
+    private readonly JsonlMemoryStore _memoryStore = new(GetMemoryPath());
+    private readonly MemoryApprovalService _memoryApprovalService;
+    private readonly ProactiveProposalService _proactiveProposalService;
+    private readonly ToolExecutor _toolExecutor;
+    private AgentRuntime? _agentRuntime;
     private SelectedFolderReader? _selectedFolderReader;
     private FileAccessWindow? _fileAccessWindow;
     private readonly HttpClient _httpClient = new(LocalModelClient.CreateHttpMessageHandler())
@@ -30,6 +43,15 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = this;
+        _memoryApprovalService = new MemoryApprovalService(_memoryStore);
+        _proactiveProposalService = new ProactiveProposalService(_eventBus);
+        _toolExecutor = new ToolExecutor(
+            Array.Empty<ITool>(),
+            _permissionService,
+            new DenyConfirmationGate(),
+            _emergencyStop,
+            _auditSink,
+            _eventBus);
         RestoreSettings();
     }
 
@@ -128,6 +150,15 @@ public partial class MainWindow : Window
         }
     }
 
+    private static string GetMemoryPath()
+    {
+        var directory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "AXIOMERA",
+            "Chitose");
+        return Path.Combine(directory, "memories.jsonl");
+    }
+
     private static string GetAuditPath()
     {
         var directory = Path.Combine(
@@ -159,6 +190,12 @@ public partial class MainWindow : Window
                 : models[0];
             ModelComboBox.IsEnabled = true;
             _modelClient = client;
+            _agentRuntime = new AgentRuntime(
+                new ChitoseAgent(
+                    new LocalModelProviderAdapter(client, (string)ModelComboBox.SelectedItem!),
+                    _memoryStore,
+                    PersonaProfile.Default),
+                _eventBus);
             ConnectionStatusTextBlock.Text = $"接続済み · {models.Count}モデル";
             ConnectionStatusTextBlock.Foreground = System.Windows.Media.Brushes.LightGreen;
             SaveSettings();
@@ -218,9 +255,12 @@ public partial class MainWindow : Window
 
         try
         {
-            var conversation = Messages.ToArray();
-            var reply = await _modelClient.ReplyAsync(model, conversation, cancellation.Token);
-            Messages.Add(new ChatMessage("AXIOMERA", "assistant", reply));
+            var conversation = Messages
+                .Select(message => new ConversationMessage(message.Role, message.Content))
+                .ToArray();
+            var runtime = _agentRuntime ?? throw new InvalidOperationException("千歳Coreが初期化されていません。");
+            var reply = await runtime.ReplyAsync(conversation, cancellation.Token);
+            Messages.Add(new ChatMessage("千歳冬音", "assistant", reply));
             ConnectionStatusTextBlock.Text = "接続済み";
         }
         catch (OperationCanceledException)
@@ -267,9 +307,11 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _activeRequest?.Cancel();
+        _emergencyStop.Stop();
         _selectedFolderReader?.Revoke();
         _fileAccessWindow?.Close();
         _httpClient.Dispose();
+        _emergencyStop.Dispose();
         base.OnClosed(e);
     }
 

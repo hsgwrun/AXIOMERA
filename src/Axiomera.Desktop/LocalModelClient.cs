@@ -8,10 +8,6 @@ namespace Axiomera.Desktop;
 
 internal sealed class LocalModelClient(HttpClient httpClient, Uri baseAddress)
 {
-    private const string SystemPrompt =
-        "You are AXIOMERA, a local desktop AI companion. Reply in the user's language. " +
-        "This build has no computer-operation tools connected, so do not claim to edit files or control the desktop.";
-
     internal static HttpMessageHandler CreateHttpMessageHandler() =>
         new HttpClientHandler
         {
@@ -47,12 +43,9 @@ internal sealed class LocalModelClient(HttpClient httpClient, Uri baseAddress)
         IReadOnlyList<ChatMessage> conversation,
         CancellationToken cancellationToken)
     {
-        var messages = new object[]
-        {
-            new { role = "system", content = SystemPrompt }
-        }.Concat(conversation.Select(message =>
-            (object)new { role = message.Role, content = message.Content }))
-         .ToArray();
+        var messages = conversation.Select(message =>
+            (object)new { role = message.Role, content = message.Content })
+            .ToArray();
 
         var payload = JsonSerializer.Serialize(new
         {

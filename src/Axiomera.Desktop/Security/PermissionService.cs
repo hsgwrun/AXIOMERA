@@ -1,3 +1,5 @@
+using Axiomera.Runtime.Tools;
+
 namespace Axiomera.Desktop.Security;
 
 public enum PermissionKind
@@ -18,7 +20,7 @@ public sealed record PermissionGrant(
 /// In-memory, default-deny permission registry. Callers must authorize every operation.
 /// Scope matching is exact; callers should pass canonicalized scopes.
 /// </summary>
-public sealed class PermissionService
+public sealed class PermissionService : IToolPermissionGate
 {
     private readonly object _sync = new();
     private readonly Dictionary<Guid, PermissionGrant> _grants = new();
@@ -39,6 +41,12 @@ public sealed class PermissionService
         }
 
         return grant;
+    }
+
+    bool IToolPermissionGate.IsGranted(string permission, string scope)
+    {
+        return Enum.TryParse<PermissionKind>(permission, ignoreCase: true, out var parsed) &&
+               IsGranted(parsed, scope);
     }
 
     public bool IsGranted(PermissionKind permission, string scope)
