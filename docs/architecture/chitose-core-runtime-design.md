@@ -27,3 +27,13 @@ All projects run in the same process initially. The Core and Runtime remain sepa
 - The memory store is local JSONL with explicit save/update/search operations.
 - The current selected-folder reader remains read-only. It is not automatically exposed as a model-callable tool until a dedicated adapter and UI confirmation flow exist.
 - Screen capture, keyboard/mouse control, process execution, external communications, and device integrations remain unimplemented.
+
+
+## Emotion subsystem
+
+- Emotion value types and expression contracts belong to Chitose.Core; scheduling, persistence and environmental source gating belong to AXIOMERA Runtime.
+- Short-lived session emotion is not persisted. Long-term mood is stored in a dedicated JSON file, separate from conversation history and user memory.
+- Background evaluation is triggered by allow-listed important events and a configurable timer. A bounded decay function gradually returns values toward neutral.
+- Environmental sources are injected by the host and are disabled unless individually permitted. Local clock context is available without location access; weather must use a user-configured region.
+- Emotion data is an expressive simulation and is not treated as evidence of subjective experience. It is not injected into normal dialogue or proactively disclosed.
+- Current implementation provides a deterministic evaluator and extension interfaces; voice, subtitle, Live2D, weather and device adapters remain future integrations.
