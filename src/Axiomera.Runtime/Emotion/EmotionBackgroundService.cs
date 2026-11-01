@@ -17,7 +17,9 @@ public sealed class EmotionBackgroundService : IAsyncDisposable
     private readonly IEmotionEvaluator _evaluator;
     private readonly IEmotionExpressionSink? _expressionSink;
     private readonly EmotionOptions _options;
+    private const int MaximumPendingEventKinds = 256;
     private readonly ConcurrentQueue<string> _pendingEventKinds = new();
+    private int _pendingEventCount;
     private readonly SemaphoreSlim _evaluationGate = new(1, 1);
     private readonly CancellationTokenSource _shutdown = new();
     private IDisposable? _subscription;
@@ -103,7 +105,8 @@ public sealed class EmotionBackgroundService : IAsyncDisposable
             await _store.ResetMoodAsync(cancellationToken);
             _mood = new PersistentMood(new EmotionVector(), DateTimeOffset.UtcNow);
             _sessionEmotion = null;
-            while (_pendingEventKinds.TryDequeue(out _)) { }
+            while (_pendingEventKinds.TryDequeue(out _))
+                Interlocked.Decrement(ref _pendingEventCount);
             await PublishExpressionAsync(cancellationToken);
         }
         finally
@@ -130,12 +133,25 @@ public sealed class EmotionBackgroundService : IAsyncDisposable
             var context = await _contextProvider.GetContextAsync(cancellationToken);
             var eventKinds = new List<string>();
             while (_pendingEventKinds.TryDequeue(out var eventKind))
+            {
+                Interlocked.Decrement(ref _pendingEventCount);
                 eventKinds.Add(eventKind);
+            }
 
-            var evaluated = await _evaluator.EvaluateAsync(decayed, context, eventKinds, cancellationToken);
-            _mood = new PersistentMood(evaluated.Normalize(), now);
-            await _store.SaveMoodAsync(_mood, cancellationToken);
-            _lastEvaluationAt = now;
+            try
+            {
+                var evaluated = await _evaluator.EvaluateAsync(decayed, context, eventKinds, cancellationToken);
+                _mood = new PersistentMood(evaluated.Normalize(), now);
+                await _store.SaveMoodAsync(_mood, cancellationToken);
+                _lastEvaluationAt = now;
+            }
+            catch
+            {
+                foreach (var eventKind in eventKinds)
+                    EnqueueEventKind(eventKind);
+                throw;
+            }
+
             await PublishExpressionAsync(cancellationToken);
         }
         finally
@@ -147,19 +163,34 @@ public sealed class EmotionBackgroundService : IAsyncDisposable
     private ValueTask OnRuntimeEventAsync(RuntimeEvent runtimeEvent, CancellationToken cancellationToken)
     {
         if (runtimeEvent.Name == "ImportantEventOccurred")
-            _pendingEventKinds.Enqueue(SanitizeEventKind(runtimeEvent));
-        else if (runtimeEvent.Name == "ConversationResponded")
-            _pendingEventKinds.Enqueue("ConversationObserved");
+        {
+            var eventKind = SanitizeEventKind(runtimeEvent);
+            if (eventKind is not null)
+                EnqueueEventKind(eventKind);
+        }
+
         return ValueTask.CompletedTask;
     }
 
-    private static string SanitizeEventKind(RuntimeEvent runtimeEvent)
+    private void EnqueueEventKind(string eventKind)
+    {
+        Interlocked.Increment(ref _pendingEventCount);
+        _pendingEventKinds.Enqueue(eventKind);
+
+        while (Volatile.Read(ref _pendingEventCount) > MaximumPendingEventKinds &&
+               _pendingEventKinds.TryDequeue(out _))
+        {
+            Interlocked.Decrement(ref _pendingEventCount);
+        }
+    }
+
+    private static string? SanitizeEventKind(RuntimeEvent runtimeEvent)
     {
         if (runtimeEvent.Data.TryGetValue("kind", out var kind) &&
             kind is "ConversationPositive" or "ConversationDifficult" or "ConversationSurprising")
             return kind;
 
-        return "Other";
+        return null;
     }
 
     private async Task RunTimerAsync(CancellationToken cancellationToken)
