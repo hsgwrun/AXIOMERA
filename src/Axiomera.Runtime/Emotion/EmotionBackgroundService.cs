@@ -26,6 +26,7 @@ public sealed class EmotionBackgroundService : IAsyncDisposable
     private SessionEmotion? _sessionEmotion;
     private DateTimeOffset _lastEvaluationAt = DateTimeOffset.MinValue;
     private int _started;
+    private int _disposed;
 
     public EmotionBackgroundService(
         IEventBus events,
@@ -45,15 +46,26 @@ public sealed class EmotionBackgroundService : IAsyncDisposable
 
     public async Task StartAsync(CancellationToken cancellationToken = default)
     {
-        if (Interlocked.Exchange(ref _started, 1) != 0)
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        if (Interlocked.CompareExchange(ref _started, 1, 0) != 0)
             return;
 
-        _mood = await _store.LoadMoodAsync(cancellationToken)
-            ?? new PersistentMood(new EmotionVector(), DateTimeOffset.UtcNow);
-        _subscription = _events.Subscribe(OnRuntimeEventAsync);
+        try
+        {
+            _mood = await _store.LoadMoodAsync(cancellationToken)
+                ?? new PersistentMood(new EmotionVector(), DateTimeOffset.UtcNow);
+            _subscription = _events.Subscribe(OnRuntimeEventAsync);
 
-        if (_options.EnableAutomaticEvaluation)
-            _timerTask = RunTimerAsync(_shutdown.Token);
+            if (_options.EnableAutomaticEvaluation)
+                _timerTask = RunTimerAsync(_shutdown.Token);
+        }
+        catch
+        {
+            Interlocked.Exchange(ref _started, 0);
+            _subscription?.Dispose();
+            _subscription = null;
+            throw;
+        }
     }
 
     /// <summary>Updates short-lived emotion for the active conversation only.</summary>
@@ -62,6 +74,7 @@ public sealed class EmotionBackgroundService : IAsyncDisposable
         EmotionVector emotion,
         CancellationToken cancellationToken = default)
     {
+        EnsureStarted();
         ArgumentNullException.ThrowIfNull(emotion);
         _sessionEmotion = new SessionEmotion(emotion.Normalize(), DateTimeOffset.UtcNow, sessionId);
         await PublishExpressionAsync(cancellationToken);
@@ -69,16 +82,21 @@ public sealed class EmotionBackgroundService : IAsyncDisposable
 
     public async Task ClearSessionEmotionAsync(CancellationToken cancellationToken = default)
     {
+        EnsureStarted();
         _sessionEmotion = null;
         await PublishExpressionAsync(cancellationToken);
     }
 
     /// <summary>Returns a diagnostic snapshot only; it is not injected into chat responses.</summary>
-    public (PersistentMood? Mood, SessionEmotion? Session) GetDiagnosticSnapshot() =>
-        (_mood, _sessionEmotion);
+    public (PersistentMood? Mood, SessionEmotion? Session) GetDiagnosticSnapshot()
+    {
+        EnsureStarted();
+        return (_mood, _sessionEmotion);
+    }
 
     public async Task ResetAsync(CancellationToken cancellationToken = default)
     {
+        EnsureStarted();
         await _evaluationGate.WaitAsync(cancellationToken);
         try
         {
@@ -96,6 +114,7 @@ public sealed class EmotionBackgroundService : IAsyncDisposable
 
     public async Task EvaluateNowAsync(CancellationToken cancellationToken = default)
     {
+        EnsureStarted();
         await _evaluationGate.WaitAsync(cancellationToken);
         try
         {
@@ -127,16 +146,15 @@ public sealed class EmotionBackgroundService : IAsyncDisposable
 
     private ValueTask OnRuntimeEventAsync(RuntimeEvent runtimeEvent, CancellationToken cancellationToken)
     {
-        if (runtimeEvent.Name is "ConversationResponded" or "ImportantEventOccurred")
+        if (runtimeEvent.Name == "ImportantEventOccurred")
             _pendingEventKinds.Enqueue(SanitizeEventKind(runtimeEvent));
+        else if (runtimeEvent.Name == "ConversationResponded")
+            _pendingEventKinds.Enqueue("ConversationObserved");
         return ValueTask.CompletedTask;
     }
 
     private static string SanitizeEventKind(RuntimeEvent runtimeEvent)
     {
-        if (runtimeEvent.Name == "ConversationResponded")
-            return "ConversationPositive";
-
         if (runtimeEvent.Data.TryGetValue("kind", out var kind) &&
             kind is "ConversationPositive" or "ConversationDifficult" or "ConversationSurprising")
             return kind;
@@ -183,8 +201,18 @@ public sealed class EmotionBackgroundService : IAsyncDisposable
     private static int TowardZero(int value, int delta) =>
         value > 0 ? Math.Max(0, value - delta) : value < 0 ? Math.Min(0, value + delta) : 0;
 
+    private void EnsureStarted()
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        if (Volatile.Read(ref _started) == 0)
+            throw new InvalidOperationException("Emotion background service has not been started.");
+    }
+
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+
         _subscription?.Dispose();
         _shutdown.Cancel();
         if (_timerTask is not null)
