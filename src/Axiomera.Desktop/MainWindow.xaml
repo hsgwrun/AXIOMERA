@@ -56,7 +56,6 @@
                             <TextBlock Text="DESKTOP COMPANION"
                                        Margin="0,2,0,0"
                                        FontSize="9"
-                                       CharacterSpacing="160"
                                        Foreground="#FF7F97A8" />
                         </StackPanel>
                     </StackPanel>
