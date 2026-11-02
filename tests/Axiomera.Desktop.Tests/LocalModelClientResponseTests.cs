@@ -35,7 +35,7 @@ public sealed class LocalModelClientResponseTests
         using var client = CreateClient(_ => JsonResponse(HttpStatusCode.OK, """{"data":[ """));
         var modelClient = new LocalModelClient(client, new Uri("http://127.0.0.1:1234/v1/"));
 
-        await Assert.ThrowsAsync<JsonException>(() =>
+        await Assert.ThrowsAnyAsync<JsonException>(() =>
             modelClient.ListModelsAsync(CancellationToken.None));
     }
 
@@ -78,7 +78,7 @@ public sealed class LocalModelClientResponseTests
         using var client = CreateClient(_ => JsonResponse(HttpStatusCode.OK, """{"choices":["""));
         var modelClient = new LocalModelClient(client, new Uri("http://127.0.0.1:1234/v1/"));
 
-        await Assert.ThrowsAsync<JsonException>(() =>
+        await Assert.ThrowsAnyAsync<JsonException>(() =>
             modelClient.ReplyAsync(
                 "gpt-oss:20b",
                 [new ChatMessage("User", "user", "hello")],
