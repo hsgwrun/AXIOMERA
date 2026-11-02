@@ -12,11 +12,11 @@
 ## Milestone 0 — Repository inventory
 
 ### 確認済み
-- Default branch: `main`。直近の確認対象HEAD: `7cfa35050c3f722b3b0225430433dab7bb9d6d6b`。
+- Default branch: `main`。直近の確認対象HEAD: `0247fff3b44abe827ef5f94946225141b6f0898a`。
 - Solution: `AXIOMERA.slnx`。Projects: `Chitose.Core`, `Axiomera.Runtime`, `Axiomera.Desktop`, `Axiomera.Desktop.Tests`。
 - CI: Windows runner / .NET 10。Release build → automated tests → win-x64 self-contained publish → artifact upload。
 - WPF host currently composes Core/Runtime in `MainWindow`; `App.xaml.cs` has no explicit service lifecycle wiring.
-- `EmotionBackgroundService` exists in Runtime but is not created, started, or disposed by the WPF host.
+- `EmotionBackgroundService` is created and started by the WPF host; the host awaits disposal during window closing (PR #22).
 - Chat path uses `AgentRuntime` and `LocalModelProviderAdapter`; selected model is resolved through a callback on each generation.
 - Local endpoint parser requires absolute HTTP/HTTPS loopback URI and rejects query/fragment; HTTP handler disables automatic redirects.
 - Selected-folder UI is user-confirmed and read-only; model-callable file tool is not connected.
@@ -33,6 +33,7 @@
 - Issues #3–#6 were rewritten as regression and manual-verification checklists reflecting the current implementation.
 
 ## Milestone 1 — Core / Runtime integration
+- [x] Add direct local-model HTTP response regression tests for model listing, completion parsing, malformed/incomplete payloads and request model selection (PR #16).
 - [ ] Verify Core → Runtime → local model provider → UI response path.
 - [ ] Verify model change applies to next request.
 - [ ] Verify cancellation, timeout, malformed response and endpoint failure behavior.
@@ -40,6 +41,8 @@
 - [ ] Verify no concurrent request state corruption.
 
 ## Milestone 2 — Memory verification
+- [x] Atomic JSONL snapshot writes, cancellation safety and preservation of pending approval candidates after storage failure (PR #17).
+- [x] Serialize concurrent approve/reject operations per candidate and cover concurrent approvals (PR #17).
 - [ ] Save and approve a memory candidate.
 - [ ] Search and update existing memory.
 - [ ] Restart app and verify JSONL persistence.
@@ -47,21 +50,25 @@
 - [ ] Verify conversation prompts do not accidentally disclose unrelated memories.
 
 ## Milestone 3 — Permission / safety verification
-- [x] Add ToolExecutor integration tests for deny-after-stop, active-operation cancellation, OperationCancelled audit event and metadata-only denied audit record (PR #18; pending CI/merge).
-- [ ] Test default-deny and exact-scope enforcement.
+- [x] Add ToolExecutor integration tests for deny-after-stop, active-operation cancellation, OperationCancelled audit event and metadata-only denied audit record (PR #18; CI Run #60 passed; merged).
+- [x] Verify audit JSONL append and failure propagation (PR #19; CI Run #63 passed; merged).
+- [x] Add Desktop-wide Emergency Stop / Resume controls and link chat/model discovery cancellation to the shared stop token (PR #20; CI Run #65 passed; merged).
+- [x] Test default-deny and exact-scope enforcement (existing PermissionAndSafetyContractTests).
+- [ ] Verify Emergency Stop / Resume on the target Windows PC.
 - [ ] Test selected-folder grant, path boundaries, reparse points and revocation.
 - [ ] Test confirmation-deny behavior.
-- [ ] Test emergency-stop cancellation propagation.
-- [ ] Review audit output for absence of prompts, file content and full paths.
+- [x] Test emergency-stop cancellation propagation through ToolExecutor and the metadata-only audit trail.
+- [x] Review audit output for absence of prompts, file content and full paths.
 - [ ] Clearly distinguish foundations from UI-connected/usable tools.
-- [ ] Unify or clearly separate the desktop chat Stop button and Runtime Emergency Stop: currently chat generation uses a per-request CancellationTokenSource, while EmergencyStopController is supplied to ToolExecutor; the current UI does not expose a dedicated global emergency-stop control.
+- [x] Provide explicit global stop/resume controls; chat generation and model discovery share the Runtime Emergency Stop token.
 
 ## Milestone 4 — Emotion / event verification
-- [ ] Test event allow-list and sanitized payload behavior.
-- [ ] Test bounded event queue and retry after evaluator/store failure.
-- [ ] Test decay, persistence, reset and restart recovery.
-- [ ] Decide and implement explicit WPF lifecycle ownership before enabling the service.
-- [ ] Correct emotion architecture document's obsolete response-event description.
+- [x] Test event allow-list, sanitized payload behavior and rejection of ordinary ConversationResponded events (EmotionSystemTests).
+- [x] Test bounded event queue, retry after evaluator/store failure, decay, persistence and reset (EmotionSystemTests and EmotionBackgroundService coverage).
+- [x] Add disposal synchronization and regression test for in-flight evaluation (PR #21; CI Run #68 passed; merged).
+- [x] Integrate EmotionBackgroundService into WPF startup/shutdown lifecycle with external context signals disabled by default (PR #22; CI Run #70 passed; merged).
+- [ ] Verify mood file creation, restart recovery and graceful shutdown on the target Windows PC.
+- [ ] Verify emergency-stop behavior also pauses/stops background emotion evaluation where appropriate.
 
 ## Milestone 5 — Windows desktop end-to-end
 - [ ] Launch on target Windows PC.
@@ -80,13 +87,22 @@
 
 ## Session log
 
+### 2026-11-02 — Continued stabilization (after reconnection)
+- Confirmed PRs #19–#22 merged to main.
+- PR #19 audit JSONL append/failure tests passed in Run #63.
+- PR #20 desktop-wide Emergency Stop UI passed Run #65 and main Run #67.
+- PR #21 EmotionBackgroundService disposal synchronization passed Run #68 and main Run #69.
+- PR #22 WPF Emotion lifecycle integration passed Run #70 and main Run #71.
+- No manual Windows runtime verification was performed; target-PC launch, chat, stop/resume, file grant/revoke and close/relaunch remain required.
+- External environmental context sources remain disabled; only local calendar context is used by the Emotion service.
+
 ### 2026-11-02 — Initial inventory
 - Inspected main README, solution, CI workflow, project files, core/runtime design, emotion design, WPF `App.xaml.cs`, `MainWindow.xaml.cs`, `LocalModelClient.cs`, `LocalEndpointParser.cs`, and `EmotionBackgroundService.cs`.
 - Confirmed latest README commit and prior merged PRs #8–#14.
 - Confirmed CI workflow definition. PR #15 run #47 passed. PR #15's latest run #49 passed Release build, automated tests, Windows x64 publish and artifact upload. PR #16 run #48 exposed two incorrect exact-exception expectations in the new tests; these were corrected to accept `JsonReaderException` via `ThrowsAnyAsync<JsonException>`. The corrected PR #16 run #50 is pending at the time of this update.
 - No Windows desktop runtime test was performed in this session.
 - The UI Stop button cancels only the active chat request; `EmergencyStopController` is currently wired to `ToolExecutor`, but the desktop UI has no dedicated global emergency-stop control.
-- Main open technical integration gap: emotion service is not wired into WPF lifecycle.
+- Emotion service is now wired into WPF lifecycle. Next open integration gap: background Emotion work should observe the shared Emergency Stop state, with a clearly defined pause/resume behavior.
 - The emotion-system architecture page has been corrected to match the current event allow-list behavior.
 - Added PR #16 with direct LocalModelClient response tests for model-list parsing, valid completion parsing, malformed/incomplete payload rejection and request-model payload verification.
 - PR #15 merged to main via squash commit `4baff3c0af37feda3a1a4311df050038db4a528d` after its latest relevant Windows CI run succeeded. PR #16 is not merged pending corrected CI result.
