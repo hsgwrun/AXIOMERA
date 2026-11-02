@@ -24,14 +24,13 @@
 - `ToolExecutor` exists with empty tool list and deny-by-default confirmation gate; no operational tools are registered in desktop.
 - README documents voice, screen viewing, keyboard/mouse, terminal, external comms, AUTO/FAST/THINK and device integrations as not implemented/not connected.
 
-### Known documentation discrepancy
-- `docs/architecture/emotion-system.md` currently describes response events as a placeholder with a small positive adjustment.
-- Actual `EmotionBackgroundService.OnRuntimeEventAsync` only accepts `ImportantEventOccurred` and allow-listed `kind` values; ordinary `ConversationResponded` events are ignored.
-- Update the architecture document to match the implementation in a separate documentation change.
+### Documentation alignment completed in PR #15
+- `docs/architecture/emotion-system.md` was updated: ordinary `ConversationResponded` events are ignored; only allow-listed sanitized important-event kinds may be enqueued.
+- This was documentation-only; no runtime behavior was changed.
 
-### GitHub housekeeping findings
-- PR #7 is an old open Draft whose documentation scope is superseded by merged PRs #8–#14 and current README. Close as superseded after recording this rationale.
-- Open Issues #3–#6 are stale historical tasks. Their original requirements are partly implemented; convert them into current verification/remaining-work checklists rather than assuming the old acceptance criteria are still pending unchanged.
+### GitHub housekeeping completed
+- PR #7 was closed unmerged as superseded by PRs #8–#14 and the current README. Its branch/history was retained.
+- Issues #3–#6 were rewritten as regression and manual-verification checklists reflecting the current implementation.
 
 ## Milestone 1 — Core / Runtime integration
 - [ ] Verify Core → Runtime → local model provider → UI response path.
@@ -82,8 +81,8 @@
 ### 2026-11-02 — Initial inventory
 - Inspected main README, solution, CI workflow, project files, core/runtime design, emotion design, WPF `App.xaml.cs`, `MainWindow.xaml.cs`, `LocalModelClient.cs`, `LocalEndpointParser.cs`, and `EmotionBackgroundService.cs`.
 - Confirmed latest README commit and prior merged PRs #8–#14.
-- Confirmed CI workflow definition; latest historical CI summaries from PR #14 report Release build, tests, publish and artifact upload succeeded. No new CI run has yet been triggered for this tracker.
+- Confirmed CI workflow definition. PR #15 run #47 was triggered for the stabilization documentation branch; PR #16 run #48 was triggered for new HTTP regression tests. Their final results are recorded after completion.
 - No Windows desktop runtime test was performed in this session.
 - Main open technical integration gap: emotion service is not wired into WPF lifecycle.
 - Main document inconsistency: emotion-system design page still states response event changes mood, while implementation ignores ordinary response events.
-- Next action: documentation alignment and repository issue/PR housekeeping, followed by focused tests and Windows manual smoke test.
+- Added PR #16 with direct LocalModelClient response tests for model-list parsing, valid completion parsing, malformed/incomplete payload rejection and request-model payload verification.
