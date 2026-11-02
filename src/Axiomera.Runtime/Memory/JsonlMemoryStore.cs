@@ -5,6 +5,8 @@ namespace Axiomera.Runtime.Memory;
 
 /// <summary>
 /// Local JSONL persistence for Chitose memories. The caller controls the storage path.
+/// Writes are staged in the same directory and committed with a replace/move so an
+/// interrupted write does not truncate the last known-good memory file.
 /// </summary>
 public sealed class JsonlMemoryStore(string filePath) : IMemoryStore
 {
@@ -155,13 +157,64 @@ public sealed class JsonlMemoryStore(string filePath) : IMemoryStore
         CancellationToken cancellationToken)
     {
         var directory = Path.GetDirectoryName(filePath);
-        if (!string.IsNullOrWhiteSpace(directory))
+        if (string.IsNullOrWhiteSpace(directory))
         {
-            Directory.CreateDirectory(directory);
+            directory = Directory.GetCurrentDirectory();
         }
 
-        var lines = entries.Select(entry => JsonSerializer.Serialize(entry, JsonOptions));
-        await File.WriteAllLinesAsync(filePath, lines, cancellationToken);
+        Directory.CreateDirectory(directory);
+        var temporaryPath = Path.Combine(directory, $".{Path.GetFileName(filePath)}.{Guid.NewGuid():N}.tmp");
+
+        try
+        {
+            await using (var stream = new FileStream(
+                temporaryPath,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 4096,
+                options: FileOptions.Asynchronous | FileOptions.WriteThrough))
+            await using (var writer = new StreamWriter(stream))
+            {
+                foreach (var entry in entries)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    await writer.WriteLineAsync(JsonSerializer.Serialize(entry, JsonOptions).AsMemory(), cancellationToken);
+                }
+
+                await writer.FlushAsync(cancellationToken);
+                await stream.FlushAsync(cancellationToken);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (File.Exists(filePath))
+            {
+                File.Replace(temporaryPath, filePath, destinationBackupFileName: null, ignoreMetadataErrors: true);
+            }
+            else
+            {
+                File.Move(temporaryPath, filePath);
+            }
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(temporaryPath))
+                {
+                    File.Delete(temporaryPath);
+                }
+            }
+            catch (IOException)
+            {
+                // A stale temporary file is safer than risking the committed memory file.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Best-effort cleanup; the original memory file remains untouched.
+            }
+        }
     }
 
     private static void Validate(string category, string content, int importance)
