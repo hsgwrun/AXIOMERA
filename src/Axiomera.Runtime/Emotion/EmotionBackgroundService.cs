@@ -73,11 +73,15 @@ public sealed class EmotionBackgroundService : IAsyncDisposable
 
     public bool IsPaused => Volatile.Read(ref _paused) != 0;
 
-    public Task PauseAsync()
+    public async Task PauseAsync(CancellationToken cancellationToken = default)
     {
         EnsureStarted();
         Interlocked.Exchange(ref _paused, 1);
-        return Task.CompletedTask;
+
+        // Wait until any evaluation already in progress has observed the pause boundary
+        // and completed before reporting that background work is fully paused.
+        await _evaluationGate.WaitAsync(cancellationToken);
+        _evaluationGate.Release();
     }
 
     public Task ResumeAsync()
