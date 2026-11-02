@@ -399,6 +399,7 @@ public partial class MainWindow : Window
         try
         {
             _emergencyStop.Stop();
+            await _emotionService.PauseAsync();
             _activeRequest?.Cancel();
             SendButton.IsEnabled = false;
             ConnectButton.IsEnabled = false;
@@ -425,6 +426,7 @@ public partial class MainWindow : Window
             return;
 
         _emergencyStop.Reset();
+        _ = _emotionService.ResumeAsync();
         SendButton.IsEnabled = _modelClient is not null;
         ConnectButton.IsEnabled = true;
         StopButton.IsEnabled = true;
