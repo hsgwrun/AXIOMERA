@@ -18,6 +18,7 @@ public sealed record PendingMemoryCandidate(
 public sealed class MemoryApprovalService(IMemoryStore store)
 {
     private readonly ConcurrentDictionary<Guid, PendingMemoryCandidate> _pending = new();
+    private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _approvalGates = new();
 
     public IReadOnlyCollection<PendingMemoryCandidate> Pending =>
         _pending.Values.OrderBy(candidate => candidate.ProposedAt).ToArray();
@@ -45,22 +46,55 @@ public sealed class MemoryApprovalService(IMemoryStore store)
 
     public async Task<MemoryEntry?> ApproveAsync(Guid candidateId, CancellationToken cancellationToken)
     {
-        if (!_pending.TryGetValue(candidateId, out var candidate))
+        if (!_pending.TryGetValue(candidateId, out _))
         {
             return null;
         }
 
-        var saved = await store.SaveAsync(
-            candidate.Category,
-            candidate.Content,
-            candidate.Importance,
-            cancellationToken);
+        var gate = _approvalGates.GetOrAdd(candidateId, static _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (!_pending.TryGetValue(candidateId, out var candidate))
+            {
+                return null;
+            }
 
-        // Remove only after storage succeeds. Concurrent duplicate approvals may both
-        // call SaveAsync; the store's duplicate check makes this idempotent.
-        _pending.TryRemove(candidateId, out _);
-        return saved;
+            var saved = await store.SaveAsync(
+                candidate.Category,
+                candidate.Content,
+                candidate.Importance,
+                cancellationToken);
+
+            _pending.TryRemove(candidateId, out _);
+            return saved;
+        }
+        finally
+        {
+            gate.Release();
+            if (!_pending.ContainsKey(candidateId) &&
+                _approvalGates.TryRemove(candidateId, out var removedGate))
+            {
+                removedGate.Dispose();
+            }
+        }
     }
 
-    public bool Reject(Guid candidateId) => _pending.TryRemove(candidateId, out _);
+    public bool Reject(Guid candidateId)
+    {
+        if (!_pending.TryRemove(candidateId, out _))
+        {
+            return false;
+        }
+
+        // A currently executing approval re-checks Pending while holding this gate.
+        if (_approvalGates.TryGetValue(candidateId, out var gate))
+        {
+            gate.Wait();
+            try { }
+            finally { gate.Release(); }
+        }
+
+        return true;
+    }
 }
