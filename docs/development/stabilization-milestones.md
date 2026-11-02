@@ -81,8 +81,9 @@
 ### 2026-11-02 — Initial inventory
 - Inspected main README, solution, CI workflow, project files, core/runtime design, emotion design, WPF `App.xaml.cs`, `MainWindow.xaml.cs`, `LocalModelClient.cs`, `LocalEndpointParser.cs`, and `EmotionBackgroundService.cs`.
 - Confirmed latest README commit and prior merged PRs #8–#14.
-- Confirmed CI workflow definition. PR #15 run #47 was triggered for the stabilization documentation branch; PR #16 run #48 was triggered for new HTTP regression tests. Their final results are recorded after completion.
+- Confirmed CI workflow definition. PR #15 run #47 passed. PR #15's latest run #49 passed Release build, automated tests, Windows x64 publish and artifact upload. PR #16 run #48 exposed two incorrect exact-exception expectations in the new tests; these were corrected to accept `JsonReaderException` via `ThrowsAnyAsync<JsonException>`. The corrected PR #16 run #50 is pending at the time of this update.
 - No Windows desktop runtime test was performed in this session.
 - Main open technical integration gap: emotion service is not wired into WPF lifecycle.
-- Main document inconsistency: emotion-system design page still states response event changes mood, while implementation ignores ordinary response events.
+- The emotion-system architecture page has been corrected to match the current event allow-list behavior.
 - Added PR #16 with direct LocalModelClient response tests for model-list parsing, valid completion parsing, malformed/incomplete payload rejection and request-model payload verification.
+- PR #15 merged to main via squash commit `4baff3c0af37feda3a1a4311df050038db4a528d` after its latest relevant Windows CI run succeeded. PR #16 is not merged pending corrected CI result.
