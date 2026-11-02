@@ -123,6 +123,58 @@ public sealed class EmotionSystemTests
         await service.DisposeAsync();
     }
 
+    [Fact]
+    public async Task DisposeAsync_WaitsForInFlightEvaluationBeforeReleasingResources()
+    {
+        var bus = new InMemoryEventBus();
+        var store = new BlockingEmotionStore();
+        var evaluator = new BlockingEmotionEvaluator();
+        var service = new EmotionBackgroundService(
+            bus,
+            store,
+            new FixedContextProvider(),
+            evaluator,
+            new EmotionOptions(TimeSpan.FromDays(1), TimeSpan.Zero, 0.08, false));
+
+        await service.StartAsync();
+        var evaluation = service.EvaluateNowAsync();
+        await evaluator.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var disposal = service.DisposeAsync().AsTask();
+        Assert.False(disposal.IsCompleted);
+
+        evaluator.Release.TrySetResult();
+        await evaluation;
+        await disposal;
+    }
+
+    private sealed class BlockingEmotionStore : IEmotionStateStore
+    {
+        public Task<PersistentMood?> LoadMoodAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<PersistentMood?>(null);
+        public Task SaveMoodAsync(PersistentMood mood, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+        public Task ResetMoodAsync(CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+    }
+
+    private sealed class BlockingEmotionEvaluator : IEmotionEvaluator
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<EmotionVector> EvaluateAsync(
+            EmotionVector currentMood,
+            EmotionContext context,
+            IReadOnlyList<string> sanitizedEventKinds,
+            CancellationToken cancellationToken)
+        {
+            Started.TrySetResult();
+            await Release.Task.WaitAsync(cancellationToken);
+            return currentMood;
+        }
+    }
+
     private sealed class InMemoryEmotionStore : IEmotionStateStore
     {
         private PersistentMood? _mood;
