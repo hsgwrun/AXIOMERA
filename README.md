@@ -165,3 +165,34 @@ GitHub Actions builds, tests and publishes a self-contained Windows x64 artifact
 - Integrate changes only after static review, passing CI and a clear statement of any remaining manual runtime checks. Direct changes to `main` require explicit user approval.
 - Do not remove working features without review.
 - Record implementation status, verification results and next steps in GitHub so future sessions can continue from the repository.
+
+
+## Next-session handoff — 2026-11-02
+
+Current baseline: `main` includes the stabilization work through PR #23. The latest verified main commit at the start of this feature-planning session was `e14e9173160f9770edae4b9729ae12f1a005964c`. Main CI Run #75 passed Release build, automated tests, win-x64 publish and artifact upload. This is CI evidence only; target-PC manual verification is still outstanding.
+
+### Completed in this session
+- Recorded the configurable-model, diagnostics and Live2D-ready renderer requirements in [Issue #24](https://github.com/hsgwrun/AXIOMERA/issues/24).
+- Created working branch `feat/model-settings-character-renderer-debug` from `main`.
+- No application source code has been changed yet. No build, automated test run, publish or PR has been performed for Issue #24.
+- Confirmed current LLM architecture remains one selected model per request through the local OpenAI-compatible endpoint. Default endpoint is `http://127.0.0.1:1234/v1`; model discovery uses `/models`; chat uses `/chat/completions`. The current endpoint parser is loopback-only.
+
+### Next session — do these in order
+1. Inspect Issue #24 and this branch before editing; confirm the branch is still based on current `main` and update it if necessary.
+2. Implement user-configurable model settings: dynamically discovered models plus manual model ID entry; recommended presets `gpt-oss:20b` and Gemma 4 E4B, with the exact Gemma variant/tag selected by the user because installed forks/quantizations differ. Do not force a single model on every user.
+3. Persist endpoint, selected model, favorites/presets and related preferences safely (atomic write/replace); add settings serialization and restore tests.
+4. Add a diagnostics UI for endpoint validation, model refresh and connection test. Classify connection refused, timeout/cancellation, HTTP errors, malformed responses, empty model list and unknown model IDs. Never include prompts, completions, secrets or private memory in logs/reports.
+5. Introduce a renderer-neutral character presentation contract and a placeholder WPF renderer. Keep emotion/persona contracts independent of the rendering SDK. Define states: Idle, Thinking, Speaking/Responding, Listening, Error, Notification and Paused. Keep normalized expression parameters and future lip-sync hooks renderer-neutral.
+6. Keep Live2D/Cubism as an optional adapter/project. Do not add proprietary SDK binaries or make the main app depend on an installed Cubism runtime. Document SDK/license/runtime packaging requirements; do not claim Live2D is implemented until a real adapter is integrated and tested.
+7. Add focused tests for model settings, diagnostics classification, cancellation, renderer state mapping and existing Emergency Stop behavior.
+8. Run Release build, all tests and win-x64 publish through CI. Review the diff and open a draft PR linked to Issue #24. Do not merge unless CI passes.
+9. Update README and `docs/development/stabilization-milestones.md` with exact commits, PR/CI results and remaining manual PC checks.
+
+### Existing manual verification still required
+Follow Issue #5 and Issue #6 for Windows target-PC smoke tests. In particular, verify launch, local endpoint connection, model selection, chat response, Emergency Stop/Resume, selected-folder grant/revoke, settings/memory/mood persistence and graceful close/relaunch. Do not mark these complete based on CI alone.
+
+### Security / architecture constraints
+- Keep local inference loopback-only unless a separately reviewed security design explicitly changes this.
+- Preserve redirect blocking and cancellation propagation.
+- Keep tool registration empty/default-deny; do not add screen capture, keyboard/mouse, terminal/process execution, camera/router/NAS access or external communications in this feature.
+- Keep AXIOMERA as runtime/host and 千歳冬音 as the agent/persona core; renderer code must not absorb persona or memory responsibilities.
