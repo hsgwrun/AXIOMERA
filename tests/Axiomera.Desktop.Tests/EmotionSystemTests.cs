@@ -124,6 +124,59 @@ public sealed class EmotionSystemTests
     }
 
     [Fact]
+    public async Task PauseAsync_SuppressesEvaluationAndResumeAllowsItAgain()
+    {
+        var bus = new InMemoryEventBus();
+        var store = new InMemoryEmotionStore();
+        var service = new EmotionBackgroundService(
+            bus,
+            store,
+            new FixedContextProvider(),
+            new DefaultEmotionEvaluator(),
+            new EmotionOptions(TimeSpan.FromDays(1), TimeSpan.Zero, 0.08, false));
+
+        await service.StartAsync();
+        await service.PauseAsync();
+        await bus.PublishAsync(
+            new RuntimeEvent("ImportantEventOccurred", DateTimeOffset.UtcNow, Guid.NewGuid(),
+                new Dictionary<string, string> { ["kind"] = "ConversationPositive" }),
+            CancellationToken.None);
+        await service.EvaluateNowAsync();
+
+        Assert.Equal(0, service.GetDiagnosticSnapshot().Mood!.Baseline.Joy);
+
+        await service.ResumeAsync();
+        await service.EvaluateNowAsync();
+
+        Assert.Equal(3, service.GetDiagnosticSnapshot().Mood!.Baseline.Joy);
+        await service.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task PauseAsync_PreservesPendingEventsForLaterEvaluation()
+    {
+        var bus = new InMemoryEventBus();
+        var store = new InMemoryEmotionStore();
+        var service = new EmotionBackgroundService(
+            bus, store, new FixedContextProvider(), new DefaultEmotionEvaluator(),
+            new EmotionOptions(TimeSpan.FromDays(1), TimeSpan.Zero, 0.08, false));
+
+        await service.StartAsync();
+        await bus.PublishAsync(
+            new RuntimeEvent("ImportantEventOccurred", DateTimeOffset.UtcNow, Guid.NewGuid(),
+                new Dictionary<string, string> { ["kind"] = "ConversationPositive" }),
+            CancellationToken.None);
+        await service.PauseAsync();
+        await service.EvaluateNowAsync();
+        Assert.Equal(0, service.GetDiagnosticSnapshot().Mood!.Baseline.Joy);
+
+        await service.ResumeAsync();
+        await service.EvaluateNowAsync();
+        Assert.Equal(3, service.GetDiagnosticSnapshot().Mood!.Baseline.Joy);
+        await service.DisposeAsync();
+    }
+
+    [Fact]
     public async Task DisposeAsync_WaitsForInFlightEvaluationBeforeReleasingResources()
     {
         var bus = new InMemoryEventBus();
