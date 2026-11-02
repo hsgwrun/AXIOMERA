@@ -168,6 +168,12 @@ public partial class MainWindow : Window
 
     private async void ConnectButton_Click(object sender, RoutedEventArgs e)
     {
+        if (_emergencyStop.IsStopped)
+        {
+            ConnectionStatusTextBlock.Text = "全処理停止中です。再開してから接続してください";
+            return;
+        }
+
         ConnectButton.IsEnabled = false;
         ConnectionStatusTextBlock.Text = "ローカルAIに接続中...";
         ConnectionStatusTextBlock.Foreground = System.Windows.Media.Brushes.LightSkyBlue;
@@ -176,7 +182,8 @@ public partial class MainWindow : Window
         {
             var endpoint = LocalEndpointParser.Parse(EndpointTextBox.Text);
             var client = new LocalModelClient(_httpClient, endpoint);
-            var models = await client.ListModelsAsync(CancellationToken.None);
+            using var connectCancellation = CancellationTokenSource.CreateLinkedTokenSource(_emergencyStop.Token);
+            var models = await client.ListModelsAsync(connectCancellation.Token);
             if (models.Count == 0)
             {
                 throw new InvalidDataException("The local server has no available models.");
@@ -193,6 +200,12 @@ public partial class MainWindow : Window
             ConnectionStatusTextBlock.Foreground = System.Windows.Media.Brushes.LightGreen;
             SaveSettings();
         }
+        catch (OperationCanceledException) when (_emergencyStop.IsStopped)
+        {
+            _modelClient = null;
+            ModelComboBox.IsEnabled = false;
+            ConnectionStatusTextBlock.Text = "全処理停止中";
+        }
         catch (Exception exception) when (
             exception is HttpRequestException or TaskCanceledException or InvalidDataException or UriFormatException)
         {
@@ -203,7 +216,8 @@ public partial class MainWindow : Window
         }
         finally
         {
-            ConnectButton.IsEnabled = true;
+            ConnectButton.IsEnabled = !_emergencyStop.IsStopped;
+            ResumeButton.IsEnabled = _emergencyStop.IsStopped;
         }
     }
 
@@ -288,9 +302,9 @@ public partial class MainWindow : Window
         {
             cancellation.Dispose();
             _activeRequest = null;
-            SendButton.IsEnabled = !_emergencyStop.IsStopped;
+            SendButton.IsEnabled = !_emergencyStop.IsStopped && _modelClient is not null;
             ConnectButton.IsEnabled = !_emergencyStop.IsStopped;
-            StopButton.IsEnabled = true;
+            StopButton.IsEnabled = !_emergencyStop.IsStopped;
             ResumeButton.IsEnabled = _emergencyStop.IsStopped;
             MessagesScrollViewer.ScrollToEnd();
             SaveSettings();
