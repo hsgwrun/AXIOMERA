@@ -47,12 +47,14 @@
 - [ ] Verify conversation prompts do not accidentally disclose unrelated memories.
 
 ## Milestone 3 — Permission / safety verification
+- [x] Add ToolExecutor integration tests for deny-after-stop, active-operation cancellation, OperationCancelled audit event and metadata-only denied audit record (PR #18; pending CI/merge).
 - [ ] Test default-deny and exact-scope enforcement.
 - [ ] Test selected-folder grant, path boundaries, reparse points and revocation.
 - [ ] Test confirmation-deny behavior.
 - [ ] Test emergency-stop cancellation propagation.
 - [ ] Review audit output for absence of prompts, file content and full paths.
 - [ ] Clearly distinguish foundations from UI-connected/usable tools.
+- [ ] Unify or clearly separate the desktop chat Stop button and Runtime Emergency Stop: currently chat generation uses a per-request CancellationTokenSource, while EmergencyStopController is supplied to ToolExecutor; the current UI does not expose a dedicated global emergency-stop control.
 
 ## Milestone 4 — Emotion / event verification
 - [ ] Test event allow-list and sanitized payload behavior.
@@ -83,6 +85,7 @@
 - Confirmed latest README commit and prior merged PRs #8–#14.
 - Confirmed CI workflow definition. PR #15 run #47 passed. PR #15's latest run #49 passed Release build, automated tests, Windows x64 publish and artifact upload. PR #16 run #48 exposed two incorrect exact-exception expectations in the new tests; these were corrected to accept `JsonReaderException` via `ThrowsAnyAsync<JsonException>`. The corrected PR #16 run #50 is pending at the time of this update.
 - No Windows desktop runtime test was performed in this session.
+- The UI Stop button cancels only the active chat request; `EmergencyStopController` is currently wired to `ToolExecutor`, but the desktop UI has no dedicated global emergency-stop control.
 - Main open technical integration gap: emotion service is not wired into WPF lifecycle.
 - The emotion-system architecture page has been corrected to match the current event allow-list behavior.
 - Added PR #16 with direct LocalModelClient response tests for model-list parsing, valid completion parsing, malformed/incomplete payload rejection and request-model payload verification.
