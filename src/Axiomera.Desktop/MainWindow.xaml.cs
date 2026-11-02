@@ -420,13 +420,13 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ResumeButton_Click(object sender, RoutedEventArgs e)
+    private async void ResumeButton_Click(object sender, RoutedEventArgs e)
     {
         if (!_emergencyStop.IsStopped)
             return;
 
+        await _emotionService.ResumeAsync();
         _emergencyStop.Reset();
-        _ = _emotionService.ResumeAsync();
         SendButton.IsEnabled = _modelClient is not null;
         ConnectButton.IsEnabled = true;
         StopButton.IsEnabled = true;
