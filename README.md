@@ -143,7 +143,9 @@ GitHub Actions builds, tests and publishes a self-contained Windows x64 artifact
 - Chitose Core / AXIOMERA Runtime foundations were integrated through [PR #13](https://github.com/hsgwrun/AXIOMERA/pull/13).
 - Emotion and background mood foundation were integrated through [PR #14](https://github.com/hsgwrun/AXIOMERA/pull/14).
 - PR #14's GitHub Actions run #34 passed Release build, automated tests, win-x64 self-contained publish and artifact upload. This does not replace a manual Windows desktop runtime test.
-- PRs #1 and #8–#14 are merged into `main`. The merged code is still a foundation: voice-first interaction, emotion host integration and external-device adapters remain future work.
+- Stabilization tracker and emotion architecture correction were merged through [PR #15](https://github.com/hsgwrun/AXIOMERA/pull/15). Its Windows CI runs #47 and #49 passed Release build, automated tests, win-x64 publish and artifact upload.
+- Direct local-model HTTP response regression tests were added through [PR #16](https://github.com/hsgwrun/AXIOMERA/pull/16). The corrected test run #50 passed build, all 42 automated tests, Windows x64 publish and artifact upload before merge.
+- PRs #1 and #8–#16 are merged into `main`. CI verification does not replace a manual Windows desktop runtime test. Voice-first interaction, emotion host integration and external-device adapters remain future work.
 
 ## Next development steps
 
