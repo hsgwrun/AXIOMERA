@@ -136,11 +136,11 @@ public sealed class EmotionSystemTests
             new EmotionOptions(TimeSpan.FromDays(1), TimeSpan.Zero, 0.08, false));
 
         await service.StartAsync();
-        await service.PauseAsync();
         await bus.PublishAsync(
             new RuntimeEvent("ImportantEventOccurred", DateTimeOffset.UtcNow, Guid.NewGuid(),
                 new Dictionary<string, string> { ["kind"] = "ConversationPositive" }),
             CancellationToken.None);
+        await service.PauseAsync();
         await service.EvaluateNowAsync();
 
         Assert.Equal(0, service.GetDiagnosticSnapshot().Mood!.Baseline.Joy);
