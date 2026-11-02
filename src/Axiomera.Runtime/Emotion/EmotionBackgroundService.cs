@@ -247,12 +247,26 @@ public sealed class EmotionBackgroundService : IAsyncDisposable
 
         _subscription?.Dispose();
         _shutdown.Cancel();
+
         if (_timerTask is not null)
         {
             try { await _timerTask; }
             catch (OperationCanceledException) { }
         }
-        _shutdown.Dispose();
+
+        // Wait for any explicit EvaluateNowAsync / ResetAsync operation already in flight
+        // before disposing the synchronization primitive they release in finally blocks.
+        await _evaluationGate.WaitAsync();
+        try
+        {
+            _sessionEmotion = null;
+        }
+        finally
+        {
+            _evaluationGate.Release();
+        }
+
         _evaluationGate.Dispose();
+        _shutdown.Dispose();
     }
 }
