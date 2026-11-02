@@ -128,7 +128,7 @@ public partial class MainWindow : Window
 
     private async Task WriteAuditAsync(
         AuditEventKind eventKind,
-        PermissionKind permission,
+        PermissionKind? permission,
         string result,
         Guid correlationId)
     {
@@ -235,6 +235,12 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (_emergencyStop.IsStopped)
+        {
+            ConnectionStatusTextBlock.Text = "全処理停止中です。再開してから送信してください";
+            return;
+        }
+
         Messages.Add(new ChatMessage("あなた", "user", prompt));
         MessageInputTextBox.Clear();
         MessagesScrollViewer.ScrollToEnd();
@@ -244,6 +250,7 @@ public partial class MainWindow : Window
         SendButton.IsEnabled = false;
         ConnectButton.IsEnabled = false;
         StopButton.IsEnabled = true;
+        ResumeButton.IsEnabled = false;
         ConnectionStatusTextBlock.Text = "応答を生成中...";
 
         try
@@ -259,7 +266,10 @@ public partial class MainWindow : Window
                     _memoryStore,
                     PersonaProfile.Default),
                 _eventBus);
-            var reply = await runtime.ReplyAsync(conversation, cancellation.Token);
+            using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellation.Token,
+                _emergencyStop.Token);
+            var reply = await runtime.ReplyAsync(conversation, linkedCancellation.Token);
             Messages.Add(new ChatMessage("千歳冬音", "assistant", reply));
             ConnectionStatusTextBlock.Text = "接続済み";
         }
@@ -278,17 +288,52 @@ public partial class MainWindow : Window
         {
             cancellation.Dispose();
             _activeRequest = null;
-            SendButton.IsEnabled = true;
-            ConnectButton.IsEnabled = true;
-            StopButton.IsEnabled = false;
+            SendButton.IsEnabled = !_emergencyStop.IsStopped;
+            ConnectButton.IsEnabled = !_emergencyStop.IsStopped;
+            StopButton.IsEnabled = true;
+            ResumeButton.IsEnabled = _emergencyStop.IsStopped;
             MessagesScrollViewer.ScrollToEnd();
             SaveSettings();
         }
     }
 
-    private void StopButton_Click(object sender, RoutedEventArgs e)
+    private async void StopButton_Click(object sender, RoutedEventArgs e)
     {
-        _activeRequest?.Cancel();
+        try
+        {
+            _emergencyStop.Stop();
+            _activeRequest?.Cancel();
+            SendButton.IsEnabled = false;
+            ConnectButton.IsEnabled = false;
+            StopButton.IsEnabled = false;
+            ResumeButton.IsEnabled = false;
+            ConnectionStatusTextBlock.Text = "全処理停止中";
+            ConnectionStatusTextBlock.Foreground = System.Windows.Media.Brushes.Salmon;
+
+            await WriteAuditAsync(
+                AuditEventKind.EmergencyStopActivated,
+                permission: null,
+                result: "activated",
+                Guid.NewGuid());
+        }
+        catch (ObjectDisposedException)
+        {
+            // The window is already closing; no further UI action is required.
+        }
+    }
+
+    private void ResumeButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_emergencyStop.IsStopped)
+            return;
+
+        _emergencyStop.Reset();
+        SendButton.IsEnabled = _modelClient is not null;
+        ConnectButton.IsEnabled = true;
+        StopButton.IsEnabled = true;
+        ResumeButton.IsEnabled = false;
+        ConnectionStatusTextBlock.Text = "停止解除済み · ローカルAIに再接続できます";
+        ConnectionStatusTextBlock.Foreground = System.Windows.Media.Brushes.LightGreen;
     }
 
     private void DragHandle_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -307,6 +352,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _activeRequest?.Cancel();
+        _permissionService.RevokeAll();
         _emergencyStop.Stop();
         _selectedFolderReader?.Revoke();
         _fileAccessWindow?.Close();
