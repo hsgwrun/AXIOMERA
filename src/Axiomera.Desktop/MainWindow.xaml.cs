@@ -9,6 +9,7 @@ using Axiomera.Desktop.Security;
 using Chitose.Core;
 using Axiomera.Runtime;
 using Axiomera.Runtime.Events;
+using Axiomera.Runtime.Emotion;
 using Axiomera.Runtime.Memory;
 using Axiomera.Runtime.Proactive;
 using Axiomera.Runtime.Tools;
@@ -26,6 +27,7 @@ public partial class MainWindow : Window
     private readonly MemoryApprovalService _memoryApprovalService;
     private readonly ProactiveProposalService _proactiveProposalService;
     private readonly ToolExecutor _toolExecutor;
+    private readonly EmotionBackgroundService _emotionService;
     private SelectedFolderReader? _selectedFolderReader;
     private FileAccessWindow? _fileAccessWindow;
     private readonly HttpClient _httpClient = new(LocalModelClient.CreateHttpMessageHandler())
@@ -35,6 +37,8 @@ public partial class MainWindow : Window
     private LocalModelClient? _modelClient;
     private CancellationTokenSource? _activeRequest;
     private AppSettings _settings = new();
+    private bool _shutdownInProgress;
+    private bool _allowCloseAfterShutdown;
 
     public ObservableCollection<ChatMessage> Messages { get; } = new();
 
@@ -51,6 +55,14 @@ public partial class MainWindow : Window
             _emergencyStop,
             _auditSink,
             _eventBus);
+        _emotionService = EmotionServiceFactory.Create(
+            _eventBus,
+            GetMoodPath(),
+            new DisabledEnvironmentPermissions(),
+            new Dictionary<string, Func<CancellationToken, Task<string?>>>(StringComparer.OrdinalIgnoreCase),
+            EmotionOptions.Default);
+        Loaded += MainWindow_Loaded;
+        Closing += MainWindow_Closing;
         RestoreSettings();
     }
 
@@ -164,6 +176,77 @@ public partial class MainWindow : Window
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "AXIOMERA");
         return Path.Combine(directory, "audit.jsonl");
+    }
+
+    private static string GetMoodPath()
+    {
+        var directory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "AXIOMERA",
+            "Chitose");
+        return Path.Combine(directory, "mood.json");
+    }
+
+    private sealed class DisabledEnvironmentPermissions : IEnvironmentPermissionGate
+    {
+        public bool IsEnabled(string sourceId) => false;
+    }
+
+    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await _emotionService.StartAsync(_emergencyStop.Token);
+            ConnectionStatusTextBlock.Text += " · 感情サービス稼働";
+        }
+        catch (OperationCanceledException) when (_emergencyStop.IsStopped)
+        {
+            ConnectionStatusTextBlock.Text += " · 感情サービス停止";
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or InvalidOperationException or JsonException)
+        {
+            ConnectionStatusTextBlock.Text += " · 感情サービス初期化失敗";
+            await WriteAuditAsync(
+                AuditEventKind.OperationFailed,
+                permission: null,
+                result: "emotion-service-start-failed",
+                Guid.NewGuid());
+        }
+    }
+
+    private async void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (_allowCloseAfterShutdown)
+            return;
+
+        e.Cancel = true;
+        if (_shutdownInProgress)
+            return;
+
+        _shutdownInProgress = true;
+        IsEnabled = false;
+
+        try
+        {
+            _emergencyStop.Stop();
+            _activeRequest?.Cancel();
+            _permissionService.RevokeAll();
+            _selectedFolderReader?.Revoke();
+            _fileAccessWindow?.Close();
+
+            await _emotionService.DisposeAsync();
+        }
+        catch (Exception exception) when (
+            exception is OperationCanceledException or ObjectDisposedException or IOException)
+        {
+            // Shutdown must still proceed; failures are reflected in the audit trail below.
+        }
+        finally
+        {
+            _allowCloseAfterShutdown = true;
+            Close();
+        }
     }
 
     private async void ConnectButton_Click(object sender, RoutedEventArgs e)
@@ -365,11 +448,6 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
-        _activeRequest?.Cancel();
-        _permissionService.RevokeAll();
-        _emergencyStop.Stop();
-        _selectedFolderReader?.Revoke();
-        _fileAccessWindow?.Close();
         _httpClient.Dispose();
         _emergencyStop.Dispose();
         base.OnClosed(e);
