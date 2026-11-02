@@ -12,7 +12,7 @@
 ## Milestone 0 — Repository inventory
 
 ### 確認済み
-- Default branch: `main`。直近の確認対象HEAD: `0247fff3b44abe827ef5f94946225141b6f0898a`。
+- Default branch: `main`。直近の確認対象HEAD: `e14e9173160f9770edae4b9729ae12f1a005964c`。
 - Solution: `AXIOMERA.slnx`。Projects: `Chitose.Core`, `Axiomera.Runtime`, `Axiomera.Desktop`, `Axiomera.Desktop.Tests`。
 - CI: Windows runner / .NET 10。Release build → automated tests → win-x64 self-contained publish → artifact upload。
 - WPF host currently composes Core/Runtime in `MainWindow`; `App.xaml.cs` has no explicit service lifecycle wiring.
@@ -65,10 +65,11 @@
 ## Milestone 4 — Emotion / event verification
 - [x] Test event allow-list, sanitized payload behavior and rejection of ordinary ConversationResponded events (EmotionSystemTests).
 - [x] Test bounded event queue, retry after evaluator/store failure, decay, persistence and reset (EmotionSystemTests and EmotionBackgroundService coverage).
-- [x] Add disposal synchronization and regression test for in-flight evaluation (PR #21; CI Run #68 passed; merged).
-- [x] Integrate EmotionBackgroundService into WPF startup/shutdown lifecycle with external context signals disabled by default (PR #22; CI Run #70 passed; merged).
+- [x] Add disposal synchronization and regression test for in-flight evaluation (PR #21; CI Run #68 and main Run #69 passed; merged).
+- [x] Integrate EmotionBackgroundService into WPF startup/shutdown lifecycle with external context signals disabled by default (PR #22; CI Run #70 and main Run #71 passed; merged).
+- [x] Pause emotion event intake, evaluation and expression output during Emergency Stop; retain queued events and resume only after explicit user action (PR #23; CI Run #74 and main Run #75 passed; merged).
 - [ ] Verify mood file creation, restart recovery and graceful shutdown on the target Windows PC.
-- [ ] Verify emergency-stop behavior also pauses/stops background emotion evaluation where appropriate.
+- [ ] Verify global Emergency Stop pauses chat, model discovery, active tools and Emotion service; verify explicit Resume restores them.
 
 ## Milestone 5 — Windows desktop end-to-end
 - [ ] Launch on target Windows PC.
@@ -88,6 +89,7 @@
 ## Session log
 
 ### 2026-11-02 — Continued stabilization (after reconnection)
+- PR #23 merged as `e14e9173160f9770edae4b9729ae12f1a005964c` after corrected CI Run #74 passed build, all 53 automated tests, win-x64 publish and artifact upload. Main Run #75 also passed all steps and uploaded the Windows artifact.
 - Confirmed PRs #19–#22 merged to main.
 - PR #19 audit JSONL append/failure tests passed in Run #63.
 - PR #20 desktop-wide Emergency Stop UI passed Run #65 and main Run #67.
@@ -95,6 +97,7 @@
 - PR #22 WPF Emotion lifecycle integration passed Run #70 and main Run #71.
 - No manual Windows runtime verification was performed; target-PC launch, chat, stop/resume, file grant/revoke and close/relaunch remain required.
 - External environmental context sources remain disabled; only local calendar context is used by the Emotion service.
+- Emergency Stop now pauses the Emotion service; queued sanitized events received before pause are retained and evaluated after explicit Resume.
 
 ### 2026-11-02 — Initial inventory
 - Inspected main README, solution, CI workflow, project files, core/runtime design, emotion design, WPF `App.xaml.cs`, `MainWindow.xaml.cs`, `LocalModelClient.cs`, `LocalEndpointParser.cs`, and `EmotionBackgroundService.cs`.
