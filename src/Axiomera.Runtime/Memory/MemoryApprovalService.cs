@@ -13,6 +13,7 @@ public sealed record PendingMemoryCandidate(
 /// <summary>
 /// Memory is never persisted merely because a candidate was proposed.
 /// A caller must explicitly approve the candidate.
+/// A candidate remains pending when persistence fails, allowing the user to retry.
 /// </summary>
 public sealed class MemoryApprovalService(IMemoryStore store)
 {
@@ -44,16 +45,21 @@ public sealed class MemoryApprovalService(IMemoryStore store)
 
     public async Task<MemoryEntry?> ApproveAsync(Guid candidateId, CancellationToken cancellationToken)
     {
-        if (!_pending.TryRemove(candidateId, out var candidate))
+        if (!_pending.TryGetValue(candidateId, out var candidate))
         {
             return null;
         }
 
-        return await store.SaveAsync(
+        var saved = await store.SaveAsync(
             candidate.Category,
             candidate.Content,
             candidate.Importance,
             cancellationToken);
+
+        // Remove only after storage succeeds. Concurrent duplicate approvals may both
+        // call SaveAsync; the store's duplicate check makes this idempotent.
+        _pending.TryRemove(candidateId, out _);
+        return saved;
     }
 
     public bool Reject(Guid candidateId) => _pending.TryRemove(candidateId, out _);
