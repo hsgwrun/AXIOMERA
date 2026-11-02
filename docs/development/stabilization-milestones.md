@@ -109,3 +109,11 @@
 - The emotion-system architecture page has been corrected to match the current event allow-list behavior.
 - Added PR #16 with direct LocalModelClient response tests for model-list parsing, valid completion parsing, malformed/incomplete payload rejection and request-model payload verification.
 - PR #15 merged to main via squash commit `4baff3c0af37feda3a1a4311df050038db4a528d` after its latest relevant Windows CI run succeeded. PR #16 is not merged pending corrected CI result.
+
+### 2026-11-02 — Issue #24 handoff prepared
+- User confirmed preferred model families: `gpt-oss:20b` and a user-installed Gemma 4 E4B uncensored variant. Exact Gemma model ID must remain user-selectable; do not assume one fork or quantization tag.
+- Created Issue #24: configurable local model profiles, diagnostics/debug UI and a renderer-neutral character presentation boundary for future optional Live2D/Cubism integration.
+- Created branch `feat/model-settings-character-renderer-debug` from main.
+- This session made no application source-code changes and ran no build/tests/CI for Issue #24. No PR exists yet.
+- README now contains an explicit next-session handoff and implementation order. The next session must inspect Issue #24, implement on the feature branch, add tests, pass CI, open a draft PR and update this tracker with evidence.
+- Manual Windows target-PC verification remains outstanding; CI must not be described as a substitute.
