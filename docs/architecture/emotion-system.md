@@ -39,6 +39,6 @@ Both projects remain separate assemblies in the same process. This is not a sepa
 ## Current limitations
 
 - The default evaluator is deterministic and conservative. It does not invoke an LLM or label real user sentiment yet.
-- Conversation event classification is currently a safe placeholder (response received -> small positive adjustment); a dedicated consent-aware classifier should replace it.
+- Conversation event classification is not connected. Ordinary `ConversationResponded` events are ignored. A future consent-aware classifier may emit only an allow-listed sanitized event kind; it must not retain raw conversation text in the mood store.
 - No weather, indoor sensor, or device integration is wired by default. This avoids background collection without explicit user configuration.
 - Voice prosody, subtitle timing and Live2D animation adapters are contracts only; no TTS or character renderer is connected by this change.
