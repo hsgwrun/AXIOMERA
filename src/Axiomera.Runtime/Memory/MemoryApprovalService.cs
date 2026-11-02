@@ -17,11 +17,19 @@ public sealed record PendingMemoryCandidate(
 /// </summary>
 public sealed class MemoryApprovalService(IMemoryStore store)
 {
-    private readonly ConcurrentDictionary<Guid, PendingMemoryCandidate> _pending = new();
-    private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _approvalGates = new();
+    private sealed class CandidateState(PendingMemoryCandidate candidate)
+    {
+        public PendingMemoryCandidate Candidate { get; } = candidate;
+        public SemaphoreSlim Gate { get; } = new(1, 1);
+    }
+
+    private readonly ConcurrentDictionary<Guid, CandidateState> _pending = new();
 
     public IReadOnlyCollection<PendingMemoryCandidate> Pending =>
-        _pending.Values.OrderBy(candidate => candidate.ProposedAt).ToArray();
+        _pending.Values
+            .Select(state => state.Candidate)
+            .OrderBy(candidate => candidate.ProposedAt)
+            .ToArray();
 
     public PendingMemoryCandidate Propose(string category, string content, int importance)
     {
@@ -40,61 +48,56 @@ public sealed class MemoryApprovalService(IMemoryStore store)
             importance,
             DateTimeOffset.UtcNow);
 
-        _pending.TryAdd(candidate.Id, candidate);
+        _pending.TryAdd(candidate.Id, new CandidateState(candidate));
         return candidate;
     }
 
     public async Task<MemoryEntry?> ApproveAsync(Guid candidateId, CancellationToken cancellationToken)
     {
-        if (!_pending.TryGetValue(candidateId, out _))
+        if (!_pending.TryGetValue(candidateId, out var state))
         {
             return null;
         }
 
-        var gate = _approvalGates.GetOrAdd(candidateId, static _ => new SemaphoreSlim(1, 1));
-        await gate.WaitAsync(cancellationToken);
+        await state.Gate.WaitAsync(cancellationToken);
         try
         {
-            if (!_pending.TryGetValue(candidateId, out var candidate))
+            if (!_pending.TryGetValue(candidateId, out var current) ||
+                !ReferenceEquals(current, state))
             {
                 return null;
             }
 
             var saved = await store.SaveAsync(
-                candidate.Category,
-                candidate.Content,
-                candidate.Importance,
+                state.Candidate.Category,
+                state.Candidate.Content,
+                state.Candidate.Importance,
                 cancellationToken);
 
-            _pending.TryRemove(candidateId, out _);
+            _pending.TryRemove(new KeyValuePair<Guid, CandidateState>(candidateId, state));
             return saved;
         }
         finally
         {
-            gate.Release();
-            if (!_pending.ContainsKey(candidateId) &&
-                _approvalGates.TryRemove(candidateId, out var removedGate))
-            {
-                removedGate.Dispose();
-            }
+            state.Gate.Release();
         }
     }
 
     public bool Reject(Guid candidateId)
     {
-        if (!_pending.TryRemove(candidateId, out _))
+        if (!_pending.TryGetValue(candidateId, out var state))
         {
             return false;
         }
 
-        // A currently executing approval re-checks Pending while holding this gate.
-        if (_approvalGates.TryGetValue(candidateId, out var gate))
+        state.Gate.Wait();
+        try
         {
-            gate.Wait();
-            try { }
-            finally { gate.Release(); }
+            return _pending.TryRemove(new KeyValuePair<Guid, CandidateState>(candidateId, state));
         }
-
-        return true;
+        finally
+        {
+            state.Gate.Release();
+        }
     }
 }
