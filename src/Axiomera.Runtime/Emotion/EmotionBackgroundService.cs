@@ -28,6 +28,7 @@ public sealed class EmotionBackgroundService : IAsyncDisposable
     private SessionEmotion? _sessionEmotion;
     private DateTimeOffset _lastEvaluationAt = DateTimeOffset.MinValue;
     private int _started;
+    private int _paused;
     private int _disposed;
 
     public EmotionBackgroundService(
@@ -68,6 +69,26 @@ public sealed class EmotionBackgroundService : IAsyncDisposable
             _subscription = null;
             throw;
         }
+    }
+
+    public bool IsPaused => Volatile.Read(ref _paused) != 0;
+
+    public async Task PauseAsync(CancellationToken cancellationToken = default)
+    {
+        EnsureStarted();
+        Interlocked.Exchange(ref _paused, 1);
+
+        // Wait until any evaluation already in progress has observed the pause boundary
+        // and completed before reporting that background work is fully paused.
+        await _evaluationGate.WaitAsync(cancellationToken);
+        _evaluationGate.Release();
+    }
+
+    public Task ResumeAsync()
+    {
+        EnsureStarted();
+        Interlocked.Exchange(ref _paused, 0);
+        return Task.CompletedTask;
     }
 
     /// <summary>Updates short-lived emotion for the active conversation only.</summary>
@@ -118,9 +139,15 @@ public sealed class EmotionBackgroundService : IAsyncDisposable
     public async Task EvaluateNowAsync(CancellationToken cancellationToken = default)
     {
         EnsureStarted();
+        if (IsPaused)
+            return;
+
         await _evaluationGate.WaitAsync(cancellationToken);
         try
         {
+            if (IsPaused)
+                return;
+
             var now = DateTimeOffset.UtcNow;
             if (now - _lastEvaluationAt < _options.MinimumEvaluationInterval)
                 return;
@@ -163,7 +190,7 @@ public sealed class EmotionBackgroundService : IAsyncDisposable
 
     private ValueTask OnRuntimeEventAsync(RuntimeEvent runtimeEvent, CancellationToken cancellationToken)
     {
-        if (runtimeEvent.Name == "ImportantEventOccurred")
+        if (!IsPaused && runtimeEvent.Name == "ImportantEventOccurred")
         {
             var eventKind = SanitizeEventKind(runtimeEvent);
             if (eventKind is not null)
@@ -211,7 +238,7 @@ public sealed class EmotionBackgroundService : IAsyncDisposable
 
     private async Task PublishExpressionAsync(CancellationToken cancellationToken)
     {
-        if (_expressionSink is null)
+        if (_expressionSink is null || IsPaused)
             return;
 
         var mood = _mood?.Baseline ?? new EmotionVector();
