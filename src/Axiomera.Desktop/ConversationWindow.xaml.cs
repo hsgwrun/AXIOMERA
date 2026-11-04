@@ -238,6 +238,8 @@ public partial class ConversationWindow : Window
 
         try
         {
+            // Flush the latest UI values before Emergency Stop cancels background operations.
+            await SaveSettingsAsync();
             _emergencyStop.Stop();
             _activeRequest?.Cancel();
             _permissionService.RevokeAll();
@@ -606,6 +608,11 @@ public partial class ConversationWindow : Window
         ModelComboBox.Text = _settings.Model ?? string.Empty;
         ModelComboBox.IsEnabled = true;
         UpdateFavoriteDisplay();
+    }
+
+    private async void SettingsField_LostFocus(object sender, RoutedEventArgs e)
+    {
+        await SaveSettingsAsync();
     }
 
     private async Task SaveSettingsAsync()
