@@ -20,7 +20,8 @@ internal sealed class LocalModelClient(HttpClient httpClient, Uri baseAddress)
         using var response = await httpClient.GetAsync(
             new Uri(baseAddress, "models"),
             cancellationToken);
-        response.EnsureSuccessStatusCode();
+        if (!response.IsSuccessStatusCode)
+            throw await CreateHttpExceptionAsync(response, cancellationToken);
 
         using var document = JsonDocument.Parse(
             await response.Content.ReadAsStringAsync(cancellationToken));
@@ -38,6 +39,37 @@ internal sealed class LocalModelClient(HttpClient httpClient, Uri baseAddress)
             .ToArray();
     }
 
+    private static async Task<HttpRequestException> CreateHttpExceptionAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        var modelMissing = response.StatusCode == HttpStatusCode.NotFound;
+        if (!modelMissing && response.StatusCode == HttpStatusCode.BadRequest)
+        {
+            try
+            {
+                using var document = JsonDocument.Parse(body);
+                if (document.RootElement.TryGetProperty("error", out var error))
+                {
+                    var message = error.ValueKind == JsonValueKind.String
+                        ? error.GetString()
+                        : error.TryGetProperty("message", out var messageElement) ? messageElement.GetString() : null;
+                    modelMissing = message?.Contains("model", StringComparison.OrdinalIgnoreCase) == true &&
+                        (message.Contains("not found", StringComparison.OrdinalIgnoreCase) ||
+                         message.Contains("does not exist", StringComparison.OrdinalIgnoreCase));
+                }
+            }
+            catch (JsonException)
+            {
+                // Keep the HTTP status classification for malformed error payloads.
+            }
+        }
+
+        return new HttpRequestException(
+            modelMissing ? "The selected local model was not found." : "The local server returned an HTTP error.",
+            null, response.StatusCode);
+    }
     public async Task<string> ReplyAsync(
         string model,
         IReadOnlyList<ChatMessage> conversation,
@@ -59,7 +91,8 @@ internal sealed class LocalModelClient(HttpClient httpClient, Uri baseAddress)
             new Uri(baseAddress, "chat/completions"),
             request,
             cancellationToken);
-        response.EnsureSuccessStatusCode();
+        if (!response.IsSuccessStatusCode)
+            throw await CreateHttpExceptionAsync(response, cancellationToken);
 
         using var document = JsonDocument.Parse(
             await response.Content.ReadAsStringAsync(cancellationToken));
