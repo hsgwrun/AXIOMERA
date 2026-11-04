@@ -69,9 +69,8 @@ public partial class MainWindow : Window
             new Dictionary<string, Func<CancellationToken, Task<string?>>>(StringComparer.OrdinalIgnoreCase),
             EmotionOptions.Default);
         Loaded += MainWindow_Loaded;
-        UpdateCharacterPresentation(CharacterPresentationState.Idle);
         Closing += MainWindow_Closing;
-        Loaded += RestoreSettingsAsync;
+        UpdateCharacterPresentation(CharacterPresentationState.Idle);
     }
 
     private async void FileAccessButton_Click(object sender, RoutedEventArgs e)
@@ -202,6 +201,7 @@ public partial class MainWindow : Window
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
+        await RestoreSettingsAsync();
         try
         {
             await _emotionService.StartAsync(_emergencyStop.Token);
@@ -310,12 +310,18 @@ public partial class MainWindow : Window
             ModelComboBox.IsEnabled = false;
             ConnectionStatusTextBlock.Text = "全処理停止中";
         }
+        catch (HttpRequestException exception) when (exception.Message == "The selected local model was not found.")
+        {
+            InvalidateModelConnection();
+            _lastDiagnostic = ModelDiagnostics.Classify(exception, modelWasNotFound: true);
+            UpdateDiagnosticDisplay();
+            ConnectionStatusTextBlock.Text = "選択したモデルIDが見つかりません";
+            ConnectionStatusTextBlock.Foreground = System.Windows.Media.Brushes.Salmon;
+        }
         catch (Exception exception) when (
             exception is HttpRequestException or TaskCanceledException or InvalidDataException or UriFormatException or IOException)
         {
-            _modelClient = null;
-            _lastValidatedEndpoint = null;
-            ModelComboBox.IsEnabled = false;
+            InvalidateModelConnection();
             _lastDiagnostic = ModelDiagnostics.Classify(exception, callerCancelled: _emergencyStop.IsStopped);
             UpdateDiagnosticDisplay();
             ConnectionStatusTextBlock.Text = "接続テストに失敗しました";
@@ -574,7 +580,7 @@ public partial class MainWindow : Window
         base.OnClosed(e);
     }
 
-    private async void RestoreSettingsAsync(object sender, RoutedEventArgs e)
+    private async Task RestoreSettingsAsync()
     {
         try
         {
