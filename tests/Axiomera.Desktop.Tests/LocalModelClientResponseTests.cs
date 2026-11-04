@@ -11,7 +11,7 @@ public sealed class LocalModelClientResponseTests
     [Fact]
     public async Task ListModelsAsync_ReturnsModelIds()
     {
-        using var client = CreateClient(_ => JsonResponse(HttpStatusCode.OK, """{"data":[{"id":"gpt-oss:20b"},{"id":"gemma4:e4b"},{"object":"model"}]}"""));
+        using var client = CreateClient(_ => Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"data":[{"id":"gpt-oss:20b"},{"id":"gemma4:e4b"},{"object":"model"}]}""")));
         var modelClient = new LocalModelClient(client, new Uri("http://127.0.0.1:1234/v1/"));
 
         var models = await modelClient.ListModelsAsync(CancellationToken.None);
@@ -22,7 +22,7 @@ public sealed class LocalModelClientResponseTests
     [Fact]
     public async Task ListModelsAsync_RejectsMissingDataArray()
     {
-        using var client = CreateClient(_ => JsonResponse(HttpStatusCode.OK, """{"models":[]}"""));
+        using var client = CreateClient(_ => Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"models":[]}""")));
         var modelClient = new LocalModelClient(client, new Uri("http://127.0.0.1:1234/v1/"));
 
         await Assert.ThrowsAsync<InvalidDataException>(() =>
@@ -32,7 +32,7 @@ public sealed class LocalModelClientResponseTests
     [Fact]
     public async Task ListModelsAsync_RejectsMalformedJson()
     {
-        using var client = CreateClient(_ => JsonResponse(HttpStatusCode.OK, """{"data":[ """));
+        using var client = CreateClient(_ => Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"data":[ """)));
         var modelClient = new LocalModelClient(client, new Uri("http://127.0.0.1:1234/v1/"));
 
         await Assert.ThrowsAnyAsync<JsonException>(() =>
@@ -42,9 +42,9 @@ public sealed class LocalModelClientResponseTests
     [Fact]
     public async Task ReplyAsync_ReturnsAssistantContent()
     {
-        using var client = CreateClient(_ => JsonResponse(
+        using var client = CreateClient(_ => Task.FromResult(JsonResponse(
             HttpStatusCode.OK,
-            """{"choices":[{"message":{"role":"assistant","content":"hello from local model"}}]}"""));
+            """{"choices":[{"message":{"role":"assistant","content":"hello from local model"}}]}""")));
         var modelClient = new LocalModelClient(client, new Uri("http://127.0.0.1:1234/v1/"));
 
         var reply = await modelClient.ReplyAsync(
@@ -62,7 +62,7 @@ public sealed class LocalModelClientResponseTests
     [InlineData("""{"choices":[{"text":"wrong shape"}]}""")]
     public async Task ReplyAsync_RejectsIncompleteOrUnexpectedResponse(string json)
     {
-        using var client = CreateClient(_ => JsonResponse(HttpStatusCode.OK, json));
+        using var client = CreateClient(_ => Task.FromResult(JsonResponse(HttpStatusCode.OK, json)));
         var modelClient = new LocalModelClient(client, new Uri("http://127.0.0.1:1234/v1/"));
 
         await Assert.ThrowsAsync<InvalidDataException>(() =>
@@ -75,7 +75,7 @@ public sealed class LocalModelClientResponseTests
     [Fact]
     public async Task ReplyAsync_RejectsMalformedJson()
     {
-        using var client = CreateClient(_ => JsonResponse(HttpStatusCode.OK, """{"choices":["""));
+        using var client = CreateClient(_ => Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"choices":[""")));
         var modelClient = new LocalModelClient(client, new Uri("http://127.0.0.1:1234/v1/"));
 
         await Assert.ThrowsAnyAsync<JsonException>(() =>
@@ -112,9 +112,9 @@ public sealed class LocalModelClientResponseTests
     [Fact]
     public async Task ReplyAsync_ThrowsHttpExceptionForUnknownModelWithoutExposingBody()
     {
-        using var client = CreateClient(_ => JsonResponse(
+        using var client = CreateClient(_ => Task.FromResult(JsonResponse(
             HttpStatusCode.NotFound,
-            """{"error":{"message":"Model private-model not found; token=secret-value"}}"""));
+            """{"error":{"message":"Model private-model not found; token=secret-value"}}""")));
         var modelClient = new LocalModelClient(client, new Uri("http://127.0.0.1:1234/v1/"));
 
         var exception = await Assert.ThrowsAsync<HttpRequestException>(() =>
@@ -129,9 +129,9 @@ public sealed class LocalModelClientResponseTests
     [Fact]
     public async Task ReplyAsync_DetectsModelNotFoundInBadRequestPayload()
     {
-        using var client = CreateClient(_ => JsonResponse(
+        using var client = CreateClient(_ => Task.FromResult(JsonResponse(
             HttpStatusCode.BadRequest,
-            """{"error":{"message":"The model does not exist"}}"""));
+            """{"error":{"message":"The model does not exist"}}""")));
         var modelClient = new LocalModelClient(client, new Uri("http://127.0.0.1:1234/v1/"));
 
         var exception = await Assert.ThrowsAsync<HttpRequestException>(() =>
