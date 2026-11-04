@@ -121,3 +121,15 @@
 - Important: PR #26 is a foundation slice, not the full Issue #24 implementation. WPF profile/diagnostics UI wiring, dynamic endpoint client replacement, manual model ID entry, and host renderer state integration remain outstanding.
 - No manual Windows runtime test was performed. Existing Issues #3–#6 remain open as verification checklists.
 - PR #25 remains a separate documentation-only handoff PR; it was not changed or merged in this session.
+
+### 2026-11-04 — Issue #24 WPF integration and pre-handoff verification
+- PR #27 on feat/issue-24-wpf-settings-integration adds WPF endpoint/model settings UI, manually editable model IDs, preferred model presets, model favorites, atomic settings persistence, connection diagnostics and safe report copy.
+- Added an explicit model-list refresh action. Editing the endpoint invalidates the previously connected client and requires a fresh loopback-validated connection.
+- Captured the selected model ID at request start so an in-flight request cannot silently switch models if the editable selection changes.
+- Added safe model-not-found classification for HTTP 404 and OpenAI-compatible HTTP 400 error envelopes. Raw server error bodies are not surfaced in exception messages or diagnostics reports.
+- Connected the WPF host to the renderer-neutral placeholder presentation contract for Idle, Thinking, Speaking, Error and Paused lifecycle states. Listening and Notification remain supported by the renderer contract but are not yet driven by voice or notification subsystems.
+- Added tests for model-not-found responses, error-body redaction, caller cancellation, per-request model selection and all seven renderer presentation states.
+- Static XAML event-handler check: all declared event handlers have matching methods. Atomic settings store is used; legacy direct File.WriteAllText settings persistence was removed.
+- CI Run #84 passed Release build, automated tests, win-x64 self-contained publish and artifact upload for the initial WPF integration commit.
+- CI Run #92 is required for the later hardening and regression-test commits; its final result is pending at this checkpoint.
+- No manual target-Windows runtime verification has been performed. Target-PC smoke tests remain deliberately unchecked and are the next user-facing gate.
