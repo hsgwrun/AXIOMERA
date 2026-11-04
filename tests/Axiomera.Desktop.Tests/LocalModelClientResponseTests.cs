@@ -186,7 +186,7 @@ public sealed class LocalModelClientResponseTests
     [Fact]
     public async Task ReplyAsync_PropagatesTimeoutFromHttpHandler()
     {
-        using var client = CreateClient((HttpRequestMessage _) => Task.FromException<HttpResponseMessage>(new TaskCanceledException("request timed out")));
+        using var client = CreateClient(new Func<HttpRequestMessage, Task<HttpResponseMessage>>(_ => Task.FromException<HttpResponseMessage>(new TaskCanceledException("request timed out"))));
         var modelClient = new LocalModelClient(client, new Uri("http://127.0.0.1:1234/v1/"));
 
         await Assert.ThrowsAsync<TaskCanceledException>(() =>
