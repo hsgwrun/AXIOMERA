@@ -179,7 +179,7 @@ PR #27 wires the local model settings foundation into the WPF host: endpoint and
 
 The WPF host now drives renderer-neutral placeholder states for idle, thinking, response, error and paused. This is a presentation-state integration only: there is no Live2D SDK, model asset, animation runtime, voice input/output or lip-sync implementation.
 
-Regression coverage now includes model-not-found responses, error-payload redaction, cancellation, per-request model selection and renderer state normalization. CI Run #84 passed for the initial WPF integration commit. CI Run #92 covers the later hardening and test commits; consult the PR and Actions run for its final result.
+Regression coverage now includes model-not-found responses, error-payload redaction, timeout and cancellation, per-request model selection and renderer state normalization. CI Run #104 passed Release build, all 73 automated tests, win-x64 self-contained publish and artifact upload. The downloadable artifact is AXIOMERA-win-x64 (60,634,140 bytes; expires 2026-11-11).
 
 No manual Windows desktop runtime verification has been performed. The target-PC smoke test is intentionally left for the user after CI and review.
 
