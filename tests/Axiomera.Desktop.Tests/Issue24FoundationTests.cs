@@ -22,20 +22,41 @@ public sealed class Issue24FoundationTests
     }
 
     [Fact]
-    public async Task AtomicSettingsStore_RestoresSettings()
+    public async Task AtomicSettingsStore_RestoresSettingsAcrossReplacement()
     {
         var directory = Path.Combine(Path.GetTempPath(), "AXIOMERA-tests", Guid.NewGuid().ToString("N"));
         var path = Path.Combine(directory, "settings.json");
         try
         {
             var store = new AtomicSettingsStore(path);
-            var expected = new AppSettings { Endpoint = "http://127.0.0.1:1234/v1", Model = "gpt-oss:20b",
-                FavoriteModels = ["gpt-oss:20b", "custom-gemma-id"] };
-            await store.SaveAsync(expected);
+            var first = new AppSettings { Endpoint = "http://127.0.0.1:1234/v1", Model = "gpt-oss:20b" };
+            await store.SaveAsync(first);
+            var second = new AppSettings { Endpoint = "http://127.0.0.1:1234/v1", Model = "custom-model",
+                FavoriteModels = ["custom-model", "gemma-user-tag"] };
+            await store.SaveAsync(second);
             var restored = await store.LoadAsync();
-            Assert.Equal(expected.Endpoint, restored.Endpoint);
-            Assert.Equal(expected.Model, restored.Model);
-            Assert.Equal(expected.FavoriteModels, restored.FavoriteModels);
+            Assert.Equal(second.Endpoint, restored.Endpoint);
+            Assert.Equal(second.Model, restored.Model);
+            Assert.Equal(second.FavoriteModels, restored.FavoriteModels);
+            Assert.Empty(Directory.GetFiles(directory, "*.tmp"));
+        }
+        finally { if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
+    public async Task AtomicSettingsStore_DoesNotReplaceExistingFileWhenCancelled()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "AXIOMERA-tests", Guid.NewGuid().ToString("N"));
+        var path = Path.Combine(directory, "settings.json");
+        try
+        {
+            var store = new AtomicSettingsStore(path);
+            await store.SaveAsync(new AppSettings { Model = "original" });
+            using var cancellation = new CancellationTokenSource();
+            cancellation.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                store.SaveAsync(new AppSettings { Model = "replacement" }, cancellation.Token));
+            Assert.Equal("original", (await store.LoadAsync()).Model);
         }
         finally { if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true); }
     }
@@ -48,6 +69,8 @@ public sealed class Issue24FoundationTests
         Assert.Equal(ModelDiagnosticKind.EmptyModelList, ModelDiagnostics.Classify(new InvalidOperationException(), modelListWasEmpty: true).Kind);
         Assert.Equal(ModelDiagnosticKind.ModelNotFound, ModelDiagnostics.Classify(new InvalidOperationException(), modelWasNotFound: true).Kind);
         Assert.Equal(ModelDiagnosticKind.Timeout, ModelDiagnostics.Classify(new TimeoutException()).Kind);
+        Assert.Equal(ModelDiagnosticKind.Timeout, ModelDiagnostics.Classify(new TaskCanceledException()).Kind);
+        Assert.Equal(ModelDiagnosticKind.Cancelled, ModelDiagnostics.Classify(new OperationCanceledException()).Kind);
         Assert.Equal(ModelDiagnosticKind.HttpError, ModelDiagnostics.Classify(
             new HttpRequestException("failure", null, HttpStatusCode.BadGateway)).Kind);
     }

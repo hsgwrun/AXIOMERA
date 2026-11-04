@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
@@ -19,7 +20,11 @@ internal static class ModelDiagnostics
         bool modelWasNotFound = false, bool callerCancelled = false)
     {
         ArgumentNullException.ThrowIfNull(exception);
-        if (callerCancelled || exception is OperationCanceledException)
+        if (callerCancelled)
+            return new(ModelDiagnosticKind.Cancelled, "操作はキャンセルされました。");
+        if (exception is TaskCanceledException)
+            return new(ModelDiagnosticKind.Timeout, "接続または応答がタイムアウトしました。");
+        if (exception is OperationCanceledException)
             return new(ModelDiagnosticKind.Cancelled, "操作はキャンセルされました。");
         if (modelWasNotFound)
             return new(ModelDiagnosticKind.ModelNotFound, "選択したモデルIDがサーバーにありません。");
@@ -38,7 +43,7 @@ internal static class ModelDiagnostics
                 return new(ModelDiagnosticKind.ConnectionRefused, "ローカルAIサーバーへの接続が拒否されました。");
             return new(ModelDiagnosticKind.Unknown, "ローカルAIサーバーへ接続できませんでした。");
         }
-        if (exception is TimeoutException or TaskCanceledException)
+        if (exception is TimeoutException)
             return new(ModelDiagnosticKind.Timeout, "接続または応答がタイムアウトしました。");
         return new(ModelDiagnosticKind.Unknown, "原因を分類できないエラーが発生しました。");
     }

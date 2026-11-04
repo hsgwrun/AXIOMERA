@@ -26,8 +26,22 @@ internal sealed class AtomicSettingsStore(string path)
                 await stream.FlushAsync(cancellationToken);
             }
             cancellationToken.ThrowIfCancellationRequested();
-            if (File.Exists(fullPath)) File.Replace(temporaryPath, fullPath, destinationBackupFileName: null);
-            else File.Move(temporaryPath, fullPath);
+            if (File.Exists(fullPath))
+            {
+                try
+                {
+                    File.Replace(temporaryPath, fullPath, destinationBackupFileName: null);
+                }
+                catch (PlatformNotSupportedException)
+                {
+                    // Same-directory move is atomic on supported local filesystems.
+                    File.Move(temporaryPath, fullPath, overwrite: true);
+                }
+            }
+            else
+            {
+                File.Move(temporaryPath, fullPath);
+            }
         }
         finally
         {
