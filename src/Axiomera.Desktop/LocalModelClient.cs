@@ -17,6 +17,7 @@ internal sealed class LocalModelClient(HttpClient httpClient, Uri baseAddress)
 
     public async Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         using var response = await httpClient.GetAsync(
             new Uri(baseAddress, "models"),
             cancellationToken);
@@ -75,6 +76,7 @@ internal sealed class LocalModelClient(HttpClient httpClient, Uri baseAddress)
         IReadOnlyList<ChatMessage> conversation,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var messages = conversation.Select(message =>
             (object)new { role = message.Role, content = message.Content })
             .ToArray();
