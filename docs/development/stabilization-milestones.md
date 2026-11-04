@@ -131,5 +131,5 @@
 - Added tests for model-not-found responses, error-body redaction, caller cancellation, per-request model selection and all seven renderer presentation states.
 - Static XAML event-handler check: all declared event handlers have matching methods. Atomic settings store is used; legacy direct File.WriteAllText settings persistence was removed.
 - CI Run #84 passed Release build, automated tests, win-x64 self-contained publish and artifact upload for the initial WPF integration commit.
-- CI Run #92 is required for the later hardening and regression-test commits; its final result is pending at this checkpoint.
-- No manual target-Windows runtime verification has been performed. Target-PC smoke tests remain deliberately unchecked and are the next user-facing gate.
+- CI Run #104 passed Release build, all 73 automated tests, win-x64 self-contained publish and artifact upload. Artifact `AXIOMERA-win-x64`: 60,634,140 bytes; artifact ID `13329906246`; expires 2026-11-11. Run URL: https://github.com/hsgwrun/AXIOMERA/actions/runs/41842044521.
+- No manual target-Windows runtime verification has been performed. Target-PC smoke tests remain deliberately unchecked and are the next user-facing gate. Live2D/Cubism rendering, TTS/STT and lip-sync remain unimplemented.
