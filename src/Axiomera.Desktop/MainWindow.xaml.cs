@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Input;
 using Microsoft.Win32;
 using Axiomera.Desktop.Security;
+using Axiomera.Desktop.Presentation;
 using Chitose.Core;
 using Axiomera.Runtime;
 using Axiomera.Runtime.Events;
@@ -39,6 +40,7 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _activeRequest;
     private AppSettings _settings = new();
     private readonly AtomicSettingsStore _settingsStore = new(GetSettingsPath());
+    private readonly ICharacterRenderer _characterRenderer = new PlaceholderCharacterRenderer();
     private ModelDiagnostic _lastDiagnostic = new(ModelDiagnosticKind.None, "診断はまだ実行されていません。");
     private Uri? _lastValidatedEndpoint;
     private bool _endpointChangedSinceConnection;
@@ -67,6 +69,7 @@ public partial class MainWindow : Window
             new Dictionary<string, Func<CancellationToken, Task<string?>>>(StringComparer.OrdinalIgnoreCase),
             EmotionOptions.Default);
         Loaded += MainWindow_Loaded;
+        UpdateCharacterPresentation(CharacterPresentationState.Idle);
         Closing += MainWindow_Closing;
         Loaded += RestoreSettingsAsync;
     }
@@ -230,6 +233,7 @@ public partial class MainWindow : Window
             return;
 
         _shutdownInProgress = true;
+        UpdateCharacterPresentation(CharacterPresentationState.Paused);
         IsEnabled = false;
 
         try
@@ -459,23 +463,28 @@ public partial class MainWindow : Window
                 _emergencyStop.Token);
             var reply = await runtime.ReplyAsync(conversation, linkedCancellation.Token);
             Messages.Add(new ChatMessage("千歳冬音", "assistant", reply));
+            UpdateCharacterPresentation(CharacterPresentationState.Speaking, reply.Length > 80 ? reply[..80] : reply);
             ConnectionStatusTextBlock.Text = "接続済み";
         }
         catch (OperationCanceledException)
         {
             Messages.Add(new ChatMessage("千歳冬音", "assistant", "応答を停止しました。"));
+            UpdateCharacterPresentation(CharacterPresentationState.Paused, "応答を停止しました");
             ConnectionStatusTextBlock.Text = "応答を停止しました";
         }
         catch (Exception exception) when (
             exception is HttpRequestException or TaskCanceledException or InvalidDataException or IOException or UnauthorizedAccessException or InvalidOperationException or JsonException)
         {
-            Messages.Add(new ChatMessage("千歳冬音", "assistant", $"ローカルAIの応答に失敗しました: {exception.Message}"));
+            Messages.Add(new ChatMessage("千歳冬音", "assistant", "ローカルAIの応答に失敗しました。"));
+            UpdateCharacterPresentation(CharacterPresentationState.Error, "応答エラー");
             ConnectionStatusTextBlock.Text = "ローカルAIの応答に失敗しました";
         }
         finally
         {
             cancellation.Dispose();
             _activeRequest = null;
+            if (!_emergencyStop.IsStopped && CharacterStateTextBlock.Text != "応答エラー")
+                UpdateCharacterPresentation(CharacterPresentationState.Idle);
             SendButton.IsEnabled = !_emergencyStop.IsStopped && _modelClient is not null;
             ConnectButton.IsEnabled = !_emergencyStop.IsStopped;
             StopButton.IsEnabled = !_emergencyStop.IsStopped;
@@ -491,6 +500,7 @@ public partial class MainWindow : Window
         {
             _emergencyStop.Stop();
             await _emotionService.PauseAsync();
+            UpdateCharacterPresentation(CharacterPresentationState.Paused, "全処理停止中");
             _activeRequest?.Cancel();
             SendButton.IsEnabled = false;
             ConnectButton.IsEnabled = false;
@@ -518,6 +528,7 @@ public partial class MainWindow : Window
 
         await _emotionService.ResumeAsync();
         _emergencyStop.Reset();
+        UpdateCharacterPresentation(CharacterPresentationState.Idle);
         SendButton.IsEnabled = _modelClient is not null;
         ConnectButton.IsEnabled = true;
         StopButton.IsEnabled = true;
@@ -541,6 +552,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _characterRenderer.Dispose();
         _httpClient.Dispose();
         _emergencyStop.Dispose();
         base.OnClosed(e);
@@ -658,6 +670,26 @@ public partial class MainWindow : Window
         {
             ConnectionStatusTextBlock.Text = "クリップボードへコピーできませんでした";
         }
+    }
+
+    private void UpdateCharacterPresentation(CharacterPresentationState state, string? subtitle = null)
+    {
+        var presentation = new CharacterPresentation(state, new CharacterExpression(), subtitle);
+        _characterRenderer.Update(presentation);
+        CharacterStateTextBlock.Text = state switch
+        {
+            CharacterPresentationState.Idle => "待機中",
+            CharacterPresentationState.Thinking => "思考中",
+            CharacterPresentationState.Speaking => "応答中",
+            CharacterPresentationState.Listening => "入力待ち",
+            CharacterPresentationState.Error => "エラー",
+            CharacterPresentationState.Notification => "通知",
+            CharacterPresentationState.Paused => "停止中",
+            _ => "待機中"
+        };
+        CharacterStateTextBlock.ToolTip = _characterRenderer is PlaceholderCharacterRenderer placeholder
+            ? placeholder.Current.Subtitle
+            : subtitle;
     }
 
     private static string GetSettingsPath()
