@@ -36,6 +36,10 @@ internal static class ModelDiagnostics
             return new(ModelDiagnosticKind.MalformedResponse, "サーバー応答のJSON形式またはデータ構造が不正です。");
         if (exception is HttpRequestException requestException)
         {
+            if (requestException.Message == "The selected local model was not found." ||
+                requestException.StatusCode == HttpStatusCode.NotFound)
+                return new(ModelDiagnosticKind.ModelNotFound, "選択したモデルIDがサーバーにありません。",
+                    requestException.StatusCode is HttpStatusCode missingStatus ? (int)missingStatus : null);
             if (requestException.StatusCode is HttpStatusCode status)
                 return new(ModelDiagnosticKind.HttpError, $"サーバーがHTTPエラーを返しました ({(int)status})。", (int)status);
             if (requestException.InnerException is System.Net.Sockets.SocketException socketException &&
