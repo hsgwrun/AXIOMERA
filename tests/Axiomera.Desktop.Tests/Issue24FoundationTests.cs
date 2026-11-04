@@ -87,6 +87,34 @@ public sealed class Issue24FoundationTests
         Assert.Contains("custom-model", report);
     }
 
+    [Theory]
+    [InlineData(CharacterPresentationState.Idle)]
+    [InlineData(CharacterPresentationState.Thinking)]
+    [InlineData(CharacterPresentationState.Speaking)]
+    [InlineData(CharacterPresentationState.Listening)]
+    [InlineData(CharacterPresentationState.Error)]
+    [InlineData(CharacterPresentationState.Notification)]
+    [InlineData(CharacterPresentationState.Paused)]
+    public void PlaceholderRenderer_PreservesEveryHostLifecycleState(CharacterPresentationState state)
+    {
+        using var renderer = new PlaceholderCharacterRenderer();
+
+        renderer.Update(new CharacterPresentation(state, new CharacterExpression(), "state test"));
+
+        Assert.Equal(state, renderer.Current.State);
+        Assert.Equal("state test", renderer.Current.Subtitle);
+    }
+
+    [Fact]
+    public void PlaceholderRenderer_ClearsBlankSubtitle()
+    {
+        using var renderer = new PlaceholderCharacterRenderer();
+
+        renderer.Update(new CharacterPresentation(CharacterPresentationState.Idle, new CharacterExpression(), "  "));
+
+        Assert.Null(renderer.Current.Subtitle);
+    }
+
     [Fact]
     public void PlaceholderRenderer_NormalizesExpressionAndState()
     {
