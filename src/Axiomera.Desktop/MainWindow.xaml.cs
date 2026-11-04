@@ -41,6 +41,7 @@ public partial class MainWindow : Window
     private readonly AtomicSettingsStore _settingsStore = new(GetSettingsPath());
     private ModelDiagnostic _lastDiagnostic = new(ModelDiagnosticKind.None, "診断はまだ実行されていません。");
     private Uri? _lastValidatedEndpoint;
+    private bool _endpointChangedSinceConnection;
     private bool _shutdownInProgress;
     private bool _allowCloseAfterShutdown;
 
@@ -288,6 +289,7 @@ public partial class MainWindow : Window
 
             _modelClient = client;
             _lastValidatedEndpoint = endpoint;
+            _endpointChangedSinceConnection = false;
             _lastDiagnostic = models.Count == 0
                 ? new ModelDiagnostic(ModelDiagnosticKind.EmptyModelList, "接続成功。ただしモデル一覧は空です。モデルIDを手入力できます。")
                 : new ModelDiagnostic(ModelDiagnosticKind.None, $"接続成功：{models.Count}件のモデルを検出しました。");
@@ -322,6 +324,77 @@ public partial class MainWindow : Window
         }
     }
 
+    private void EndpointTextBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        if (_lastValidatedEndpoint is null)
+            return;
+
+        string normalized;
+        try
+        {
+            normalized = LocalEndpointParser.Parse(EndpointTextBox.Text).AbsoluteUri;
+        }
+        catch (UriFormatException)
+        {
+            normalized = string.Empty;
+        }
+
+        if (!string.Equals(normalized, _lastValidatedEndpoint.AbsoluteUri, StringComparison.Ordinal))
+        {
+            _modelClient = null;
+            _lastValidatedEndpoint = null;
+            _endpointChangedSinceConnection = true;
+            ModelComboBox.IsEnabled = false;
+            SendButton.IsEnabled = false;
+            ConnectionStatusTextBlock.Text = "接続先が変更されました。再接続してください";
+        }
+    }
+
+    private async void RefreshModelsButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_emergencyStop.IsStopped)
+        {
+            ConnectionStatusTextBlock.Text = "全処理停止中です。再開してから更新してください";
+            return;
+        }
+
+        RefreshModelsButton.IsEnabled = false;
+        try
+        {
+            var client = _modelClient;
+            if (client is null)
+            {
+                ConnectButton_Click(this, new RoutedEventArgs());
+                return;
+            }
+
+            using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_emergencyStop.Token);
+            var models = await client.ListModelsAsync(cancellation.Token);
+            var selected = ModelComboBox.Text?.Trim();
+            var items = models.ToList();
+            if (!string.IsNullOrWhiteSpace(selected) && !items.Contains(selected, StringComparer.Ordinal))
+                items.Insert(0, selected);
+
+            ModelComboBox.ItemsSource = items;
+            ModelComboBox.Text = selected ?? items.FirstOrDefault() ?? string.Empty;
+            _lastDiagnostic = models.Count == 0
+                ? new ModelDiagnostic(ModelDiagnosticKind.EmptyModelList, "モデル一覧は空です。モデルIDを手入力できます。")
+                : new ModelDiagnostic(ModelDiagnosticKind.None, $"モデル一覧を更新しました：{models.Count}件。");
+            UpdateDiagnosticDisplay();
+            await SaveSettingsAsync();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or InvalidDataException or IOException)
+        {
+            _lastDiagnostic = ModelDiagnostics.Classify(exception, callerCancelled: _emergencyStop.IsStopped);
+            UpdateDiagnosticDisplay();
+            ConnectionStatusTextBlock.Text = "モデル一覧を更新できませんでした";
+        }
+        finally
+        {
+            RefreshModelsButton.IsEnabled = !_emergencyStop.IsStopped;
+        }
+    }
+
     private async void SendButton_Click(object sender, RoutedEventArgs e)
     {
         await SendMessageAsync();
@@ -344,7 +417,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (_modelClient is null || string.IsNullOrWhiteSpace(ModelComboBox.Text))
+        if (_modelClient is null || _endpointChangedSinceConnection || string.IsNullOrWhiteSpace(ModelComboBox.Text))
         {
             ConnectionStatusTextBlock.Text = "先にローカルAIへ接続してください";
             return;
