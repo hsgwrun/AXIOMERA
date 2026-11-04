@@ -9,8 +9,10 @@ AXIOMERA is the Windows desktop execution environment for **千歳冬音 (Chitos
 - A local-first desktop AI companion.
 - 千歳冬音 is the AI/persona; AXIOMERA provides the runtime and controlled capabilities.
 - User-visible permissions and explicit boundaries for tools and environmental data.
-- A character-centered experience, with voice and subtitles as the intended primary interaction rather than a text-only chat interface.
-- Extensible boundaries for future voice, Live2D, local devices and home integrations.
+- A Desktop Mate-style, character-only desktop experience centered on 千歳冬音 is the approved primary UI direction.
+- Conversation and settings are secondary surfaces opened on demand; no persistent chat panel or dashboard is shown by default.
+- Live2D Cubism is the target renderer, but the current branch still uses a temporary WPF vector placeholder pending SDK/licensing verification and a model asset.
+- The NERV/MAGI command-center concept is a separate future project and is explicitly out of scope for AXIOMERA.
 
 ## Architecture
 
@@ -22,6 +24,8 @@ AXIOMERA is the Windows desktop execution environment for **千歳冬音 (Chitos
 | `Axiomera.Desktop.Tests` | Automated tests for runtime foundations, permissions, memory and emotion behavior. |
 
 The Core and Runtime are separate assemblies but are hosted in the same process for now. They are not separate network services.
+
+UI specification: [Desktop Character Experience](docs/ui/desktop-character-experience.md)
 
 Architecture references:
 - [Chitose Core / AXIOMERA Runtime design](docs/architecture/chitose-core-runtime-design.md)
