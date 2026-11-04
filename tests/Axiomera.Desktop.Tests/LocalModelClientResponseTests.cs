@@ -183,6 +183,15 @@ public sealed class LocalModelClientResponseTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => modelClient.ListModelsAsync(cancellation.Token));
     }
 
+    [Fact]
+    public async Task ReplyAsync_PropagatesTimeoutFromHttpHandler()
+    {
+        using var client = CreateClient((HttpRequestMessage _) => Task.FromException<HttpResponseMessage>(new TaskCanceledException("request timed out")));
+        var modelClient = new LocalModelClient(client, new Uri("http://127.0.0.1:1234/v1/"));
+
+        await Assert.ThrowsAsync<TaskCanceledException>(() =>
+            modelClient.ReplyAsync("model", [new ChatMessage("User", "user", "hello")], CancellationToken.None));
+    }
     private static HttpClient CreateClient(Func<HttpRequestMessage, Task<HttpResponseMessage>> responseFactory) =>
         new(new DelegateHandler(responseFactory));
 
