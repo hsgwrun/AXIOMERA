@@ -167,3 +167,8 @@ GitHub Actions builds, tests and publishes a self-contained Windows x64 artifact
 - Integrate changes only after static review, passing CI and a clear statement of any remaining manual runtime checks. Direct changes to `main` require explicit user approval.
 - Do not remove working features without review.
 - Record implementation status, verification results and next steps in GitHub so future sessions can continue from the repository.
+
+
+## Issue #24 implementation status — 2026-11-04
+
+PR #26 adds model-favorite settings normalization, atomic settings persistence, structured local-model diagnostics, a renderer-neutral character presentation contract, a placeholder renderer and regression tests. GitHub Actions Run #80 passed Release build, automated tests and win-x64 publish. The WPF settings/diagnostics UI and dynamic endpoint switching are still being implemented; these foundations are not the complete Issue #24 feature. No manual Windows runtime verification has been performed. See [PR #26](https://github.com/hsgwrun/AXIOMERA/pull/26) and [the stabilization tracker](docs/development/stabilization-milestones.md).
