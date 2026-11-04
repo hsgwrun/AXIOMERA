@@ -62,3 +62,24 @@ The secondary surfaces must not change the primary product identity back into a 
 - App restart restores endpoint, selected model and favorite models.
 - Live2D implementation status is stated honestly; placeholder rendering is not called Live2D.
 - Existing safety boundaries remain unchanged.
+
+
+## Live2D SDK research (2026-11-04)
+
+Official references:
+- [Cubism SDK for Native](https://docs.live2d.com/cubism-sdk-manual/cubism-sdk-for-native/)
+- [Cubism platform support status](https://docs.live2d.com/cubism-sdk-manual/platform/)
+- [Cubism SDK download](https://www.live2d.com/sdk/download/native/)
+- [SDK release license](https://www.live2d.com/sdk/license/)
+
+Findings:
+- Live2D's current platform matrix lists Windows support for the Native SDK with DirectX 9.0c, DirectX 11 and Vulkan rendering engines.
+- WPF is not listed as a first-party Cubism host framework in that matrix. Integrating Native rendering into this WPF application therefore requires an application-owned graphics interop surface/adapter; it must not be described as an officially supported WPF integration.
+- The SDK package is distributed through Live2D's official download page and requires acceptance of the applicable proprietary and open software license agreements.
+- Cubism Core is not published as an ordinary GitHub source dependency; it is included in the official SDK package. Do not attempt to replace it with an unofficial binary or commit SDK/Core binaries to this repository.
+- SDK verification/development and content release have different licensing stages. The release license page states that individual and small-scale users are generally exempt from the release license/payment except for Expandable Applications; the applicable category must be checked for the actual product and distribution model before public release.
+
+Implementation decision:
+- First evaluate the official Native SDK with DirectX 11 for the WPF desktop host, while keeping the renderer adapter isolated from Chitose.Core and AXIOMERA.Runtime.
+- Do not add the SDK package, Core binary, or model files until the user has obtained the official package and confirmed the model asset's usage rights.
+- A real model asset is required for end-to-end Live2D validation. Until then, the WPF vector placeholder remains explicitly temporary.
