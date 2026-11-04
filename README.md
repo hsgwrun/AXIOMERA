@@ -172,3 +172,15 @@ GitHub Actions builds, tests and publishes a self-contained Windows x64 artifact
 ## Issue #24 implementation status — 2026-11-04
 
 PR #26 adds model-favorite settings normalization, atomic settings persistence, structured local-model diagnostics, a renderer-neutral character presentation contract, a placeholder renderer and regression tests. GitHub Actions Run #80 passed Release build, automated tests and win-x64 publish. The WPF settings/diagnostics UI and dynamic endpoint switching are still being implemented; these foundations are not the complete Issue #24 feature. No manual Windows runtime verification has been performed. See [PR #26](https://github.com/hsgwrun/AXIOMERA/pull/26) and [the stabilization tracker](docs/development/stabilization-milestones.md).
+
+## Issue #24 WPF integration status — 2026-11-04
+
+PR #27 wires the local model settings foundation into the WPF host: endpoint and model selection, manually editable model IDs, user-managed favorites, atomic settings persistence, connection diagnostics, safe report copy and explicit model-list refresh. A changed endpoint invalidates the previous client and requires a new validated connection. The selected model ID is captured per request.
+
+The WPF host now drives renderer-neutral placeholder states for idle, thinking, response, error and paused. This is a presentation-state integration only: there is no Live2D SDK, model asset, animation runtime, voice input/output or lip-sync implementation.
+
+Regression coverage now includes model-not-found responses, error-payload redaction, cancellation, per-request model selection and renderer state normalization. CI Run #84 passed for the initial WPF integration commit. CI Run #92 covers the later hardening and test commits; consult the PR and Actions run for its final result.
+
+No manual Windows desktop runtime verification has been performed. The target-PC smoke test is intentionally left for the user after CI and review.
+
+See [PR #26](https://github.com/hsgwrun/AXIOMERA/pull/26), [PR #27](https://github.com/hsgwrun/AXIOMERA/pull/27), and [the stabilization tracker](docs/development/stabilization-milestones.md).
