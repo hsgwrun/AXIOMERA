@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Net.Http;
 using System.Text.Json;
+using System.Linq;
 using System.Windows;
 using System.Windows.Input;
 using Microsoft.Win32;
@@ -37,6 +38,9 @@ public partial class MainWindow : Window
     private LocalModelClient? _modelClient;
     private CancellationTokenSource? _activeRequest;
     private AppSettings _settings = new();
+    private readonly AtomicSettingsStore _settingsStore = new(GetSettingsPath());
+    private ModelDiagnostic _lastDiagnostic = new(ModelDiagnosticKind.None, "診断はまだ実行されていません。");
+    private Uri? _lastValidatedEndpoint;
     private bool _shutdownInProgress;
     private bool _allowCloseAfterShutdown;
 
@@ -63,7 +67,7 @@ public partial class MainWindow : Window
             EmotionOptions.Default);
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;
-        RestoreSettings();
+        Loaded += RestoreSettingsAsync;
     }
 
     private async void FileAccessButton_Click(object sender, RoutedEventArgs e)
@@ -267,21 +271,32 @@ public partial class MainWindow : Window
             var client = new LocalModelClient(_httpClient, endpoint);
             using var connectCancellation = CancellationTokenSource.CreateLinkedTokenSource(_emergencyStop.Token);
             var models = await client.ListModelsAsync(connectCancellation.Token);
-            if (models.Count == 0)
-            {
-                throw new InvalidDataException("The local server has no available models.");
-            }
+            var preferredModel = ModelComboBox.Text?.Trim();
+            if (string.IsNullOrWhiteSpace(preferredModel))
+                preferredModel = _settings.Model;
 
-            ModelComboBox.ItemsSource = models;
-            var preferredModel = _settings.Model;
-            ModelComboBox.SelectedItem = preferredModel is not null && models.Contains(preferredModel)
-                ? preferredModel
-                : models[0];
+            var editableModels = models.ToList();
+            if (!string.IsNullOrWhiteSpace(preferredModel) &&
+                !editableModels.Contains(preferredModel, StringComparer.Ordinal))
+                editableModels.Insert(0, preferredModel);
+
+            ModelComboBox.ItemsSource = editableModels;
             ModelComboBox.IsEnabled = true;
+            ModelComboBox.Text = !string.IsNullOrWhiteSpace(preferredModel)
+                ? preferredModel
+                : models.FirstOrDefault() ?? string.Empty;
+
             _modelClient = client;
-            ConnectionStatusTextBlock.Text = $"接続済み · {models.Count}モデル";
+            _lastValidatedEndpoint = endpoint;
+            _lastDiagnostic = models.Count == 0
+                ? new ModelDiagnostic(ModelDiagnosticKind.EmptyModelList, "接続成功。ただしモデル一覧は空です。モデルIDを手入力できます。")
+                : new ModelDiagnostic(ModelDiagnosticKind.None, $"接続成功：{models.Count}件のモデルを検出しました。");
+            UpdateDiagnosticDisplay();
+            ConnectionStatusTextBlock.Text = models.Count == 0
+                ? "接続済み · モデルIDを手入力してください"
+                : $"接続済み · {models.Count}モデル";
             ConnectionStatusTextBlock.Foreground = System.Windows.Media.Brushes.LightGreen;
-            SaveSettings();
+            await SaveSettingsAsync();
         }
         catch (OperationCanceledException) when (_emergencyStop.IsStopped)
         {
@@ -290,11 +305,14 @@ public partial class MainWindow : Window
             ConnectionStatusTextBlock.Text = "全処理停止中";
         }
         catch (Exception exception) when (
-            exception is HttpRequestException or TaskCanceledException or InvalidDataException or UriFormatException)
+            exception is HttpRequestException or TaskCanceledException or InvalidDataException or UriFormatException or IOException)
         {
             _modelClient = null;
+            _lastValidatedEndpoint = null;
             ModelComboBox.IsEnabled = false;
-            ConnectionStatusTextBlock.Text = $"接続できません · {exception.Message}";
+            _lastDiagnostic = ModelDiagnostics.Classify(exception, callerCancelled: _emergencyStop.IsStopped);
+            UpdateDiagnosticDisplay();
+            ConnectionStatusTextBlock.Text = "接続テストに失敗しました";
             ConnectionStatusTextBlock.Foreground = System.Windows.Media.Brushes.Salmon;
         }
         finally
@@ -326,7 +344,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (_modelClient is null || ModelComboBox.SelectedItem is not string model)
+        if (_modelClient is null || string.IsNullOrWhiteSpace(ModelComboBox.Text))
         {
             ConnectionStatusTextBlock.Text = "先にローカルAIへ接続してください";
             return;
@@ -359,7 +377,7 @@ public partial class MainWindow : Window
                 new ChitoseAgent(
                     new LocalModelProviderAdapter(
                         _modelClient,
-                        () => ModelComboBox.SelectedItem as string ?? string.Empty),
+                        () => ModelComboBox.Text?.Trim() ?? string.Empty),
                     _memoryStore,
                     PersonaProfile.Default),
                 _eventBus);
@@ -390,7 +408,7 @@ public partial class MainWindow : Window
             StopButton.IsEnabled = !_emergencyStop.IsStopped;
             ResumeButton.IsEnabled = _emergencyStop.IsStopped;
             MessagesScrollViewer.ScrollToEnd();
-            SaveSettings();
+            await SaveSettingsAsync();
         }
     }
 
@@ -455,45 +473,117 @@ public partial class MainWindow : Window
         base.OnClosed(e);
     }
 
-    private void RestoreSettings()
+    private async void RestoreSettingsAsync(object sender, RoutedEventArgs e)
     {
         try
         {
-            var path = GetSettingsPath();
-            if (File.Exists(path))
-            {
-                _settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path)) ?? new AppSettings();
-            }
+            _settings = await _settingsStore.LoadAsync();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {
             _settings = new AppSettings();
+            _lastDiagnostic = new ModelDiagnostic(ModelDiagnosticKind.Unknown, "保存済み設定を読み込めませんでした。既定値を使用します。");
+            UpdateDiagnosticDisplay();
         }
 
-        EndpointTextBox.Text = string.IsNullOrWhiteSpace(_settings.Endpoint)
-            ? DefaultEndpoint
-            : _settings.Endpoint;
+        EndpointTextBox.Text = string.IsNullOrWhiteSpace(_settings.Endpoint) ? DefaultEndpoint : _settings.Endpoint;
+        ModelComboBox.ItemsSource = _settings.FavoriteModels;
+        ModelComboBox.Text = _settings.Model ?? string.Empty;
+        ModelComboBox.IsEnabled = true;
+        UpdateFavoriteDisplay();
     }
 
-    private void SaveSettings()
+    private async Task SaveSettingsAsync()
     {
+        var endpoint = EndpointTextBox.Text.Trim();
+        var selectedModel = ModelComboBox.Text?.Trim();
+        var settings = new AppSettings
+        {
+            Endpoint = string.IsNullOrWhiteSpace(endpoint) ? DefaultEndpoint : endpoint,
+            Model = string.IsNullOrWhiteSpace(selectedModel) ? null : selectedModel,
+            FavoriteModels = _settings.FavoriteModels
+        }.Normalize();
+
         try
         {
-            var endpoint = EndpointTextBox.Text.Trim();
-            var settings = new AppSettings
-            {
-                Endpoint = string.IsNullOrWhiteSpace(endpoint) ? DefaultEndpoint : endpoint,
-                Model = ModelComboBox.SelectedItem as string
-            };
-
-            var path = GetSettingsPath();
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, JsonSerializer.Serialize(settings));
+            await _settingsStore.SaveAsync(settings, _emergencyStop.Token);
             _settings = settings;
+            UpdateFavoriteDisplay();
+        }
+        catch (OperationCanceledException) when (_emergencyStop.IsStopped)
+        {
+            // Emergency Stop intentionally prevents starting a settings write.
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            ConnectionStatusTextBlock.Text += " · 設定を保存できませんでした";
+            ConnectionStatusTextBlock.Text = "設定を保存できませんでした";
+        }
+    }
+
+    private async void ApplyPresetButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (PresetComboBox.SelectedItem is not System.Windows.Controls.ComboBoxItem item)
+            return;
+
+        var preset = item.Content?.ToString();
+        if (preset == "gpt-oss:20b")
+            ModelComboBox.Text = "gpt-oss:20b";
+        else if (preset?.StartsWith("Gemma 4 E4B", StringComparison.Ordinal) == true)
+            ModelComboBox.Text = string.Empty;
+
+        await SaveSettingsAsync();
+    }
+
+    private async void ToggleFavoriteButton_Click(object sender, RoutedEventArgs e)
+    {
+        var selected = ModelComboBox.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(selected))
+        {
+            ConnectionStatusTextBlock.Text = "お気に入りにするモデルIDを入力してください";
+            return;
+        }
+
+        var favorites = _settings.FavoriteModels.ToList();
+        if (!favorites.Remove(selected))
+            favorites.Add(selected);
+
+        _settings = new AppSettings
+        {
+            Endpoint = EndpointTextBox.Text.Trim(),
+            Model = selected,
+            FavoriteModels = favorites
+        }.Normalize();
+        await SaveSettingsAsync();
+    }
+
+    private void UpdateFavoriteDisplay()
+    {
+        FavoriteModelsTextBlock.Text = _settings.FavoriteModels.Count == 0
+            ? "お気に入り：なし"
+            : "お気に入り：" + string.Join(" · ", _settings.FavoriteModels);
+    }
+
+    private void UpdateDiagnosticDisplay()
+    {
+        DiagnosticTextBlock.Text = $"診断：{_lastDiagnostic.Kind} · {_lastDiagnostic.Summary}";
+    }
+
+    private void CopyDiagnosticsButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var endpoint = _lastValidatedEndpoint ?? LocalEndpointParser.Parse(EndpointTextBox.Text);
+            var report = ModelDiagnostics.CreateSafeReport(endpoint, ModelComboBox.Text, _lastDiagnostic);
+            System.Windows.Clipboard.SetText(report);
+            ConnectionStatusTextBlock.Text = "診断レポートをコピーしました（会話内容は含まれません）";
+        }
+        catch (UriFormatException)
+        {
+            ConnectionStatusTextBlock.Text = "接続先URLを確認してから診断レポートを作成してください";
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            ConnectionStatusTextBlock.Text = "クリップボードへコピーできませんでした";
         }
     }
 
