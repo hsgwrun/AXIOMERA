@@ -146,7 +146,7 @@ public sealed class LocalModelClientResponseTests
     {
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        using var client = CreateClient(_ => throw new InvalidOperationException("The handler must not be called."));
+        using var client = CreateClient((HttpRequestMessage _) => Task.FromException<HttpResponseMessage>(new InvalidOperationException("The handler must not be called.")));
         var modelClient = new LocalModelClient(client, new Uri("http://127.0.0.1:1234/v1/"));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
