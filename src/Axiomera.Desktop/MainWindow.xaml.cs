@@ -474,7 +474,7 @@ public partial class MainWindow : Window
             _lastDiagnostic = new ModelDiagnostic(ModelDiagnosticKind.None, "モデル応答に成功しました。");
         }
         catch (HttpRequestException exception) when (
-            exception.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.BadRequest &&
+            (exception.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.BadRequest) &&
             exception.Message == "The selected local model was not found.")
         {
             _lastDiagnostic = ModelDiagnostics.Classify(exception, modelWasNotFound: true);
