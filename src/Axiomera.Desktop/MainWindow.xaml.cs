@@ -360,6 +360,14 @@ public partial class MainWindow : Window
         }
     }
 
+    private void InvalidateModelConnection()
+    {
+        _modelClient = null;
+        _lastValidatedEndpoint = null;
+        _endpointChangedSinceConnection = true;
+        ModelComboBox.IsEnabled = false;
+        SendButton.IsEnabled = false;
+    }
     private async void RefreshModelsButton_Click(object sender, RoutedEventArgs e)
     {
         if (_emergencyStop.IsStopped)
