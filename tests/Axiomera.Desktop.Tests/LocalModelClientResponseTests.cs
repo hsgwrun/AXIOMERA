@@ -109,6 +109,80 @@ public sealed class LocalModelClientResponseTests
         Assert.Equal("hello", payload.RootElement.GetProperty("messages")[0].GetProperty("content").GetString());
     }
 
+    [Fact]
+    public async Task ReplyAsync_ThrowsHttpExceptionForUnknownModelWithoutExposingBody()
+    {
+        using var client = CreateClient(_ => JsonResponse(
+            HttpStatusCode.NotFound,
+            """{"error":{"message":"Model private-model not found; token=secret-value"}}"""));
+        var modelClient = new LocalModelClient(client, new Uri("http://127.0.0.1:1234/v1/"));
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            modelClient.ReplyAsync("private-model", [new ChatMessage("User", "user", "private prompt")], CancellationToken.None));
+
+        Assert.Equal(HttpStatusCode.NotFound, exception.StatusCode);
+        Assert.Equal("The selected local model was not found.", exception.Message);
+        Assert.DoesNotContain("secret-value", exception.Message);
+        Assert.DoesNotContain("private prompt", exception.Message);
+    }
+
+    [Fact]
+    public async Task ReplyAsync_DetectsModelNotFoundInBadRequestPayload()
+    {
+        using var client = CreateClient(_ => JsonResponse(
+            HttpStatusCode.BadRequest,
+            """{"error":{"message":"The model does not exist"}}"""));
+        var modelClient = new LocalModelClient(client, new Uri("http://127.0.0.1:1234/v1/"));
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            modelClient.ReplyAsync("missing", [new ChatMessage("User", "user", "hello")], CancellationToken.None));
+
+        Assert.Equal(HttpStatusCode.BadRequest, exception.StatusCode);
+        Assert.Equal("The selected local model was not found.", exception.Message);
+    }
+
+    [Fact]
+    public async Task ReplyAsync_PropagatesCallerCancellation()
+    {
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        using var client = CreateClient(_ => throw new InvalidOperationException("The handler must not be called."));
+        var modelClient = new LocalModelClient(client, new Uri("http://127.0.0.1:1234/v1/"));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            modelClient.ReplyAsync("model", [new ChatMessage("User", "user", "hello")], cancellation.Token));
+    }
+
+    [Fact]
+    public async Task ReplyAsync_UsesSelectedModelIdOnEachRequest()
+    {
+        var captured = new List<string>();
+        using var client = CreateClient(async request =>
+        {
+            var body = await request.Content!.ReadAsStringAsync();
+            using var payload = JsonDocument.Parse(body);
+            captured.Add(payload.RootElement.GetProperty("model").GetString()!);
+            return JsonResponse(HttpStatusCode.OK, """{"choices":[{"message":{"content":"ok"}}]}""");
+        });
+        var modelClient = new LocalModelClient(client, new Uri("http://127.0.0.1:1234/v1/"));
+
+        await modelClient.ReplyAsync("gpt-oss:20b", [new ChatMessage("User", "user", "a")], CancellationToken.None);
+        await modelClient.ReplyAsync("custom-gemma-e4b-tag", [new ChatMessage("User", "user", "b")], CancellationToken.None);
+
+        Assert.Equal(new[] { "gpt-oss:20b", "custom-gemma-e4b-tag" }, captured);
+    }
+
+    [Fact]
+    public async Task ListModelsAsync_ClassifiesConnectionCancellationSeparatelyFromMalformedData()
+    {
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        using var client = CreateClient(_ => throw new InvalidOperationException("The handler must not be called."));
+        var modelClient = new LocalModelClient(client, new Uri("http://127.0.0.1:1234/v1/"));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => modelClient.ListModelsAsync(cancellation.Token));
+    }
+
     private static HttpClient CreateClient(Func<HttpRequestMessage, Task<HttpResponseMessage>> responseFactory) =>
         new(new DelegateHandler(responseFactory));
 
