@@ -68,8 +68,11 @@
                         <TextBlock Text="ローカルAI設定" Margin="1,0,0,7" FontSize="10" FontWeight="SemiBold" Foreground="#FF9EB1BE" />
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <TextBox x:Name="EndpointTextBox" Text="http://127.0.0.1:1234/v1" Height="34" Padding="9,7" VerticalContentAlignment="Center" Background="#FF0F1923" Foreground="#FFE6EDF2" BorderBrush="#FF334958" BorderThickness="1" FontSize="11" />
-                            <Button x:Name="ConnectButton" Grid.Column="1" Content="接続テスト" MinWidth="76" Height="34" Margin="8,0,0,0" Padding="9,0" Background="#FF1F6B65" Foreground="White" BorderThickness="0" Cursor="Hand" Click="ConnectButton_Click" />
+                            <TextBox x:Name="EndpointTextBox" Text="http://127.0.0.1:1234/v1" Height="34" Padding="9,7" VerticalContentAlignment="Center" Background="#FF0F1923" Foreground="#FFE6EDF2" BorderBrush="#FF334958" BorderThickness="1" FontSize="11" TextChanged="EndpointTextBox_TextChanged" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0">
+                                <Button x:Name="ConnectButton" Content="接続テスト" MinWidth="76" Height="34" Padding="9,0" Background="#FF1F6B65" Foreground="White" BorderThickness="0" Cursor="Hand" Click="ConnectButton_Click" />
+                                <Button x:Name="RefreshModelsButton" Content="一覧更新" MinWidth="64" Height="34" Margin="6,0,0,0" Padding="7,0" Background="#FF263C4A" Foreground="#FFE6EDF2" BorderThickness="0" Cursor="Hand" Click="RefreshModelsButton_Click" />
+                            </StackPanel>
                         </Grid>
                         <TextBlock Text="モデルID（検出一覧または手入力）" Margin="1,8,0,4" FontSize="10" Foreground="#FF9EB1BE" />
                         <ComboBox x:Name="ModelComboBox" Height="32" Padding="8,5" IsEditable="True" IsEnabled="False" ToolTip="サーバーで検出されないモデルIDも入力できます" />
