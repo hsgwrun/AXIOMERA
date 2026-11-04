@@ -35,8 +35,10 @@ Architecture references:
 - Chat UI connected to a configurable OpenAI-compatible local inference endpoint.
 - Default endpoint: `http://127.0.0.1:1234/v1` (commonly usable with a local server such as LM Studio).
 - Model list discovery through the compatible endpoint.
+- User settings currently gain normalized model favorite IDs and a dedicated atomic settings-store foundation on PR #26; WPF endpoint/model profile UI wiring remains in progress.
 - In-flight chat cancellation.
 - The current implementation is a desktop chat shell; the planned voice-first experience is not yet wired. The selected model is resolved for each request, so changing the model selection applies to the next message.
+- PR #26 adds tested foundations for atomic settings persistence, model diagnostics classification and a renderer-neutral presentation contract. These are not yet fully connected to the WPF settings/diagnostics UI.
 
 ### Chitose Core and AXIOMERA Runtime
 
@@ -165,3 +167,20 @@ GitHub Actions builds, tests and publishes a self-contained Windows x64 artifact
 - Integrate changes only after static review, passing CI and a clear statement of any remaining manual runtime checks. Direct changes to `main` require explicit user approval.
 - Do not remove working features without review.
 - Record implementation status, verification results and next steps in GitHub so future sessions can continue from the repository.
+
+
+## Issue #24 implementation status — 2026-11-04
+
+PR #26 adds model-favorite settings normalization, atomic settings persistence, structured local-model diagnostics, a renderer-neutral character presentation contract, a placeholder renderer and regression tests. GitHub Actions Run #80 passed Release build, automated tests and win-x64 publish. The WPF settings/diagnostics UI and dynamic endpoint switching are still being implemented; these foundations are not the complete Issue #24 feature. No manual Windows runtime verification has been performed. See [PR #26](https://github.com/hsgwrun/AXIOMERA/pull/26) and [the stabilization tracker](docs/development/stabilization-milestones.md).
+
+## Issue #24 WPF integration status — 2026-11-04
+
+PR #27 wires the local model settings foundation into the WPF host: endpoint and model selection, manually editable model IDs, user-managed favorites, atomic settings persistence, connection diagnostics, safe report copy and explicit model-list refresh. A changed endpoint invalidates the previous client and requires a new validated connection. The selected model ID is captured per request.
+
+The WPF host now drives renderer-neutral placeholder states for idle, thinking, response, error and paused. This is a presentation-state integration only: there is no Live2D SDK, model asset, animation runtime, voice input/output or lip-sync implementation.
+
+Regression coverage now includes model-not-found responses, error-payload redaction, timeout and cancellation, per-request model selection and renderer state normalization. CI Run #104 passed Release build, all 73 automated tests, win-x64 self-contained publish and artifact upload. The downloadable artifact is AXIOMERA-win-x64 (60,634,140 bytes; expires 2026-11-11).
+
+No manual Windows desktop runtime verification has been performed. The target-PC smoke test is intentionally left for the user after CI and review.
+
+See [PR #26](https://github.com/hsgwrun/AXIOMERA/pull/26), [PR #27](https://github.com/hsgwrun/AXIOMERA/pull/27), and [the stabilization tracker](docs/development/stabilization-milestones.md).
