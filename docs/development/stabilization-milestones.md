@@ -109,3 +109,15 @@
 - The emotion-system architecture page has been corrected to match the current event allow-list behavior.
 - Added PR #16 with direct LocalModelClient response tests for model-list parsing, valid completion parsing, malformed/incomplete payload rejection and request-model payload verification.
 - PR #15 merged to main via squash commit `4baff3c0af37feda3a1a4311df050038db4a528d` after its latest relevant Windows CI run succeeded. PR #16 is not merged pending corrected CI result.
+
+### 2026-11-04 — Issue #24 implementation foundation and CI repair
+- Created feature branch `feat/issue-24-local-models-diagnostics-renderer` from main and opened PR #26.
+- Initial Git tree construction omitted `base_tree_sha`, causing the first PR diff to incorrectly show repository files as deletions. This was identified before merge; main was not modified.
+- Rebuilt the feature tree on top of the main tree. Verified with GitHub compare: 0 deleted files; 5 new files and one changed file (AppSettings.cs). PR #26 currently reports 6 changed files, 303 additions and 0 deletions.
+- Updated CI pull_request branch filter to all target branches so the feature PR is validated.
+- GitHub Actions Run #80 for head `05d36bb25cfcb6d538f497ec4461a8d7708349a6` passed Release build, automated tests, win-x64 publish and artifact upload.
+- Artifact `AXIOMERA-win-x64`: 60,624,001 bytes; artifact ID `13324913611`; expires 2026-11-11.
+- Added AppSettings favorite-ID normalization, AtomicSettingsStore, ModelDiagnostics classification/safe report, CharacterPresentation / ICharacterRenderer / PlaceholderCharacterRenderer, focused tests and renderer boundary docs.
+- Important: PR #26 is a foundation slice, not the full Issue #24 implementation. WPF profile/diagnostics UI wiring, dynamic endpoint client replacement, manual model ID entry, and host renderer state integration remain outstanding.
+- No manual Windows runtime test was performed. Existing Issues #3–#6 remain open as verification checklists.
+- PR #25 remains a separate documentation-only handoff PR; it was not changed or merged in this session.
