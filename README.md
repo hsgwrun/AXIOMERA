@@ -35,8 +35,10 @@ Architecture references:
 - Chat UI connected to a configurable OpenAI-compatible local inference endpoint.
 - Default endpoint: `http://127.0.0.1:1234/v1` (commonly usable with a local server such as LM Studio).
 - Model list discovery through the compatible endpoint.
+- User settings currently gain normalized model favorite IDs and a dedicated atomic settings-store foundation on PR #26; WPF endpoint/model profile UI wiring remains in progress.
 - In-flight chat cancellation.
 - The current implementation is a desktop chat shell; the planned voice-first experience is not yet wired. The selected model is resolved for each request, so changing the model selection applies to the next message.
+- PR #26 adds tested foundations for atomic settings persistence, model diagnostics classification and a renderer-neutral presentation contract. These are not yet fully connected to the WPF settings/diagnostics UI.
 
 ### Chitose Core and AXIOMERA Runtime
 
