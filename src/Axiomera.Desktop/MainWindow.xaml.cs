@@ -417,9 +417,7 @@ public partial class MainWindow : Window
     {
         var prompt = MessageInputTextBox.Text.Trim();
         if (string.IsNullOrWhiteSpace(prompt))
-        {
             return;
-        }
 
         if (_modelClient is null || _endpointChangedSinceConnection || string.IsNullOrWhiteSpace(ModelComboBox.Text))
         {
@@ -433,17 +431,21 @@ public partial class MainWindow : Window
             return;
         }
 
+        var client = _modelClient;
+        var modelId = ModelComboBox.Text.Trim();
         Messages.Add(new ChatMessage("あなた", "user", prompt));
         MessageInputTextBox.Clear();
         MessagesScrollViewer.ScrollToEnd();
 
-        var cancellation = new CancellationTokenSource();
+        using var cancellation = new CancellationTokenSource();
         _activeRequest = cancellation;
         SendButton.IsEnabled = false;
         ConnectButton.IsEnabled = false;
+        RefreshModelsButton.IsEnabled = false;
         StopButton.IsEnabled = true;
         ResumeButton.IsEnabled = false;
         ConnectionStatusTextBlock.Text = "応答を生成中...";
+        UpdateCharacterPresentation(CharacterPresentationState.Thinking, "考え中...");
 
         try
         {
@@ -452,9 +454,7 @@ public partial class MainWindow : Window
                 .ToArray();
             var runtime = new AgentRuntime(
                 new ChitoseAgent(
-                    new LocalModelProviderAdapter(
-                        _modelClient,
-                        () => ModelComboBox.Text?.Trim() ?? string.Empty),
+                    new LocalModelProviderAdapter(client, () => modelId),
                     _memoryStore,
                     PersonaProfile.Default),
                 _eventBus);
@@ -465,28 +465,44 @@ public partial class MainWindow : Window
             Messages.Add(new ChatMessage("千歳冬音", "assistant", reply));
             UpdateCharacterPresentation(CharacterPresentationState.Speaking, reply.Length > 80 ? reply[..80] : reply);
             ConnectionStatusTextBlock.Text = "接続済み";
+            _lastDiagnostic = new ModelDiagnostic(ModelDiagnosticKind.None, "モデル応答に成功しました。");
+        }
+        catch (HttpRequestException exception) when (
+            exception.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.BadRequest &&
+            exception.Message == "The selected local model was not found.")
+        {
+            _lastDiagnostic = ModelDiagnostics.Classify(exception, modelWasNotFound: true);
+            Messages.Add(new ChatMessage("千歳冬音", "assistant", "選択したモデルIDがサーバーにありません。IDを確認してください。"));
+            UpdateCharacterPresentation(CharacterPresentationState.Error, "モデルが見つかりません");
+            ConnectionStatusTextBlock.Text = "モデルが見つかりません";
         }
         catch (OperationCanceledException)
         {
             Messages.Add(new ChatMessage("千歳冬音", "assistant", "応答を停止しました。"));
             UpdateCharacterPresentation(CharacterPresentationState.Paused, "応答を停止しました");
             ConnectionStatusTextBlock.Text = "応答を停止しました";
+            _lastDiagnostic = ModelDiagnostics.Classify(new OperationCanceledException(), callerCancelled: true);
         }
         catch (Exception exception) when (
             exception is HttpRequestException or TaskCanceledException or InvalidDataException or IOException or UnauthorizedAccessException or InvalidOperationException or JsonException)
         {
-            Messages.Add(new ChatMessage("千歳冬音", "assistant", "ローカルAIの応答に失敗しました。"));
+            _lastDiagnostic = ModelDiagnostics.Classify(exception);
+            Messages.Add(new ChatMessage("千歳冬音", "assistant", "ローカルAIの応答に失敗しました。診断レポートを確認してください。"));
             UpdateCharacterPresentation(CharacterPresentationState.Error, "応答エラー");
             ConnectionStatusTextBlock.Text = "ローカルAIの応答に失敗しました";
         }
         finally
         {
-            cancellation.Dispose();
             _activeRequest = null;
-            if (!_emergencyStop.IsStopped && CharacterStateTextBlock.Text != "応答エラー")
+            if (_emergencyStop.IsStopped)
+                UpdateCharacterPresentation(CharacterPresentationState.Paused, "全処理停止中");
+            else if (_lastDiagnostic.Kind != ModelDiagnosticKind.ModelNotFound &&
+                     _lastDiagnostic.Kind != ModelDiagnosticKind.Unknown)
                 UpdateCharacterPresentation(CharacterPresentationState.Idle);
-            SendButton.IsEnabled = !_emergencyStop.IsStopped && _modelClient is not null;
+            UpdateDiagnosticDisplay();
+            SendButton.IsEnabled = !_emergencyStop.IsStopped && _modelClient is not null && !_endpointChangedSinceConnection;
             ConnectButton.IsEnabled = !_emergencyStop.IsStopped;
+            RefreshModelsButton.IsEnabled = !_emergencyStop.IsStopped;
             StopButton.IsEnabled = !_emergencyStop.IsStopped;
             ResumeButton.IsEnabled = _emergencyStop.IsStopped;
             MessagesScrollViewer.ScrollToEnd();
