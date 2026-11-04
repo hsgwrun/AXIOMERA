@@ -1,6 +1,0 @@
-<Solution>
-  <Project Path="src/Chitose.Core/Chitose.Core.csproj" />
-  <Project Path="src/Axiomera.Runtime/Axiomera.Runtime.csproj" />
-  <Project Path="src/Axiomera.Desktop/Axiomera.Desktop.csproj" />
-  <Project Path="tests/Axiomera.Desktop.Tests/Axiomera.Desktop.Tests.csproj" />
-</Solution>
