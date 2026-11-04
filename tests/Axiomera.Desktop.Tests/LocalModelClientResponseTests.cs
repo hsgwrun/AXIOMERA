@@ -146,7 +146,8 @@ public sealed class LocalModelClientResponseTests
     {
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        using var client = CreateClient((HttpRequestMessage _) => Task.FromException<HttpResponseMessage>(new InvalidOperationException("The handler must not be called.")));
+        using var client = new HttpClient(new DelegateHandler(_ =>
+            Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"choices":[{"message":{"content":"unexpected"}}]}"""))));
         var modelClient = new LocalModelClient(client, new Uri("http://127.0.0.1:1234/v1/"));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
@@ -177,7 +178,8 @@ public sealed class LocalModelClientResponseTests
     {
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        using var client = CreateClient(new Func<HttpRequestMessage, Task<HttpResponseMessage>>(_ => Task.FromException<HttpResponseMessage>(new InvalidOperationException("The handler must not be called."))));
+        using var client = new HttpClient(new DelegateHandler(_ =>
+            Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"data":[]}"""))));
         var modelClient = new LocalModelClient(client, new Uri("http://127.0.0.1:1234/v1/"));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => modelClient.ListModelsAsync(cancellation.Token));
