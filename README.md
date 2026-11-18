@@ -152,6 +152,7 @@ GitHub Actions builds, tests and publishes a self-contained Windows x64 artifact
 - Stabilization tracker and emotion architecture correction were merged through [PR #15](https://github.com/hsgwrun/AXIOMERA/pull/15). Its Windows CI runs #47 and #49 passed Release build, automated tests, win-x64 publish and artifact upload.
 - Direct local-model HTTP response regression tests were added through [PR #16](https://github.com/hsgwrun/AXIOMERA/pull/16). The corrected test run #50 passed build, all 42 automated tests, Windows x64 publish and artifact upload before merge.
 - PRs #1 and #8–#16 are merged into `main`. CI verification does not replace a manual Windows desktop runtime test. Voice-first interaction, emotion host integration and external-device adapters remain future work.
+> 開発引き継ぎ: Issue #28 の永続化対応の状況と次の作業は [docs/development/issue-28-persistence-handoff.md](docs/development/issue-28-persistence-handoff.md) を参照。
 
 ## Next development steps
 
