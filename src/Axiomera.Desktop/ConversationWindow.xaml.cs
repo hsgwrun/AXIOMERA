@@ -239,7 +239,7 @@ public partial class ConversationWindow : Window
         try
         {
             // Flush the latest UI values before Emergency Stop cancels background operations.
-            await SaveSettingsAsync();
+            await SaveSettingsAsync(CancellationToken.None);
             _emergencyStop.Stop();
             _activeRequest?.Cancel();
             _permissionService.RevokeAll();
@@ -530,6 +530,7 @@ public partial class ConversationWindow : Window
     {
         try
         {
+        await SaveSettingsAsync();
             _emergencyStop.Stop();
             await _emotionService.PauseAsync();
             UpdateCharacterPresentation(CharacterPresentationState.Paused, "全処理停止中");
@@ -615,7 +616,7 @@ public partial class ConversationWindow : Window
         await SaveSettingsAsync();
     }
 
-    private async Task SaveSettingsAsync()
+    private async Task SaveSettingsAsync(CancellationToken? cancellationToken = null)
     {
         var endpoint = EndpointTextBox.Text.Trim();
         var selectedModel = ModelComboBox.Text?.Trim();
@@ -628,7 +629,7 @@ public partial class ConversationWindow : Window
 
         try
         {
-            await _settingsStore.SaveAsync(settings, _emergencyStop.Token);
+            await _settingsStore.SaveAsync(settings, cancellationToken ?? _emergencyStop.Token);
             _settings = settings;
             UpdateFavoriteDisplay();
         }
