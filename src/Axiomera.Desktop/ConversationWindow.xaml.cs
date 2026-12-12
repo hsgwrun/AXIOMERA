@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Linq;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using Axiomera.Desktop.Security;
 using Axiomera.Desktop.Presentation;
@@ -429,6 +430,20 @@ public partial class ConversationWindow : Window
         }
     }
 
+    private void ScrollMessagesToEndAfterLayout()
+    {
+        if (_shutdownInProgress || Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
+            return;
+
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            if (_shutdownInProgress || !IsLoaded || !MessagesScrollViewer.IsLoaded)
+                return;
+
+            MessagesScrollViewer.ScrollToEnd();
+        }));
+    }
+
     private async Task SendMessageAsync()
     {
         var prompt = MessageInputTextBox.Text.Trim();
@@ -451,7 +466,7 @@ public partial class ConversationWindow : Window
         var modelId = ModelComboBox.Text.Trim();
         Messages.Add(new ChatMessage("あなた", "user", prompt));
         MessageInputTextBox.Clear();
-        MessagesScrollViewer.ScrollToEnd();
+        ScrollMessagesToEndAfterLayout();
 
         using var cancellation = new CancellationTokenSource();
         _activeRequest = cancellation;
@@ -507,6 +522,13 @@ public partial class ConversationWindow : Window
             UpdateCharacterPresentation(CharacterPresentationState.Error, "応答エラー");
             ConnectionStatusTextBlock.Text = "ローカルAIの応答に失敗しました";
         }
+        catch (Exception)
+        {
+            _lastDiagnostic = new ModelDiagnostic(ModelDiagnosticKind.Unknown, "予期しない応答処理エラーが発生しました。詳細は診断レポートを確認してください。");
+            Messages.Add(new ChatMessage("千歳冬音", "assistant", "応答処理中に予期しないエラーが発生しました。アプリは継続して使用できます。"));
+            UpdateCharacterPresentation(CharacterPresentationState.Error, "応答処理エラー");
+            ConnectionStatusTextBlock.Text = "応答処理で予期しないエラーが発生しました";
+        }
         finally
         {
             _activeRequest = null;
@@ -521,7 +543,7 @@ public partial class ConversationWindow : Window
             RefreshModelsButton.IsEnabled = !_emergencyStop.IsStopped;
             StopButton.IsEnabled = !_emergencyStop.IsStopped;
             ResumeButton.IsEnabled = _emergencyStop.IsStopped;
-            MessagesScrollViewer.ScrollToEnd();
+            ScrollMessagesToEndAfterLayout();
             await SaveSettingsAsync();
         }
     }
