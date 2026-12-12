@@ -194,6 +194,46 @@ public sealed class LocalModelClientResponseTests
         await Assert.ThrowsAsync<TaskCanceledException>(() =>
             modelClient.ReplyAsync("model", [new ChatMessage("User", "user", "hello")], CancellationToken.None));
     }
+
+    [Fact]
+    public void ConversationWindow_UsesDeferredScrollAfterLayoutAndGuardsShutdown()
+    {
+        var path = Path.Combine(FindRepositoryRoot(), "src", "Axiomera.Desktop", "ConversationWindow.xaml.cs");
+        var source = File.ReadAllText(path);
+
+        Assert.Contains("DispatcherPriority.Loaded", source);
+        Assert.Contains("!MessagesScrollViewer.IsLoaded", source);
+        Assert.Contains("Dispatcher.HasShutdownStarted", source);
+        Assert.Equal(1, source.Split("MessagesScrollViewer.ScrollToEnd();", StringSplitOptions.None).Length - 1);
+    }
+
+    [Fact]
+    public void ConversationWindow_HandlesUnexpectedRuntimeExceptionsWithoutEscapingUiHandler()
+    {
+        var path = Path.Combine(FindRepositoryRoot(), "src", "Axiomera.Desktop", "ConversationWindow.xaml.cs");
+        var source = File.ReadAllText(path);
+        var sendStart = source.IndexOf("private async Task SendMessageAsync()", StringComparison.Ordinal);
+        var sendEnd = source.IndexOf("private async void StopButton_Click", sendStart, StringComparison.Ordinal);
+        Assert.True(sendStart >= 0 && sendEnd > sendStart);
+        var sendMethod = source[sendStart..sendEnd];
+
+        Assert.Contains("catch (Exception)", sendMethod);
+        Assert.Contains("アプリは継続して使用できます", sendMethod);
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
+             directory is not null;
+             directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "AXIOMERA.slnx")))
+                return directory.FullName;
+        }
+
+        throw new DirectoryNotFoundException("Could not locate AXIOMERA.slnx.");
+    }
+
     private static HttpClient CreateClient(Func<HttpRequestMessage, Task<HttpResponseMessage>> responseFactory) =>
         new(new DelegateHandler(responseFactory));
 
