@@ -10,7 +10,7 @@ The NERV/MAGI-inspired command-center concept is explicitly out of scope for AXI
 
 ## Primary window
 
-- Transparent, borderless, compact WPF window.
+- Opaque, borderless, compact WPF window with a solid background; the desktop must not show through the window surface.
 - The Live2D character is the only persistent visual element.
 - No persistent chat transcript, settings dashboard, status panel, navigation rail, or system-monitor widgets.
 - The character can be repositioned by dragging.
@@ -61,6 +61,7 @@ The secondary surfaces must not change the primary product identity back into a 
 - Chat and settings are available on demand and can be closed independently.
 - App restart restores endpoint, selected model and favorite models.
 - Live2D implementation status is stated honestly; placeholder rendering is not called Live2D.
+- The primary window is fully opaque and does not reveal the desktop behind it.
 - Existing safety boundaries remain unchanged.
 
 
