@@ -7,8 +7,8 @@
         MinWidth="210"
         MinHeight="300"
         WindowStyle="None"
-        AllowsTransparency="True"
-        Background="Transparent"
+        AllowsTransparency="False"
+        Background="#FF151B24"
         Topmost="True"
         ShowInTaskbar="False"
         ResizeMode="NoResize"
@@ -20,7 +20,7 @@
             <MenuItem Header="終了" Click="Exit_Click"/>
         </ContextMenu>
     </Window.ContextMenu>
-    <Grid Background="Transparent" MouseLeftButtonDown="Character_MouseLeftButtonDown">
+    <Grid Background="#FF151B24" MouseLeftButtonDown="Character_MouseLeftButtonDown">
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
