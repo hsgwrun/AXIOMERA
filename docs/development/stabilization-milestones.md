@@ -133,3 +133,19 @@
 - CI Run #84 passed Release build, automated tests, win-x64 self-contained publish and artifact upload for the initial WPF integration commit.
 - CI Run #104 passed Release build, all 73 automated tests, win-x64 self-contained publish and artifact upload. Artifact `AXIOMERA-win-x64`: 60,634,140 bytes; artifact ID `13329906246`; expires 2026-11-11. Run URL: https://github.com/hsgwrun/AXIOMERA/actions/runs/41842044521.
 - No manual target-Windows runtime verification has been performed. Target-PC smoke tests remain deliberately unchecked and are the next user-facing gate. Live2D/Cubism rendering, TTS/STT and lip-sync remain unimplemented.
+
+
+### 2026-11-04 — Issue #28 character-only desktop UI direction
+- User selected the character-centered UI direction: AXIOMERA's primary window should behave like Desktop Mate, showing only 千歳冬音 as a persistent desktop character.
+- NERV/MAGI-style command-center UI is explicitly reserved for a separate project after AXIOMERA is complete.
+- PR #29 (`feat/issue-28-desktop-character-shell`) replaces the chat-first MainWindow with a transparent, borderless character host and moves conversation/settings into a secondary window.
+- Added drag-to-position, double-click to open conversation and a right-click context menu.
+- Current character visual is a temporary WPF vector placeholder. Live2D Cubism SDK and a model asset are not integrated; SDK runtime, redistribution/licensing and asset requirements must be verified before claiming Live2D support.
+- Settings persistence hardening in PR #29 saves endpoint/model values on field focus loss and flushes settings before shutdown activates Emergency Stop. User-reported restart failure still requires Windows runtime reproduction and regression confirmation.
+- Static XAML handler check passed for both windows. GitHub Actions Run #110 is pending/in progress at time of this note. No local Windows build or manual runtime test is claimed.
+
+### 2026-11-21 — README integration and verification pass
+- Rewrote README.md on `feat/issue-28-desktop-character-shell` as the single accurate description of the branch: merged stabilization work (PRs #17-#23), the open PR stack (#26 foundations, #27 WPF wiring, #29 character shell), current blockers (artifact storage quota, PR stack merge ordering, outstanding target-PC restart test), and a reordered next-steps list. Commit `c2c3a261`.
+- Linux-side verification of the Windows-independent assemblies: reconstructed `Chitose.Core` and `Axiomera.Runtime` from the branch head and built them with the .NET 10 SDK (Release, 0 warnings / 0 errors). A standalone smoke harness exercised the event bus, JSONL memory store round-trip and validation, approval gating, ToolExecutor deny/confirm/emergency-stop paths, the full emotion lifecycle (start → evaluate → pause → resume → dispose, mood file persisted), AgentRuntime orchestration with a stub LLM, and proactive proposal decisions — 17/17 checks passed.
+- The docs-only push triggered CI Run #44905951524, which reported failure after ~94 seconds. Job logs could not be retrieved with the available tooling; the fast failure on a docs-only change points to infrastructure (note: Run #113 already failed its artifact upload step because the GitHub Actions artifact storage quota was hit). Confirm the failure cause on the run page; if it is the quota, delete old artifacts or shorten retention before the next CI attempt, as recorded in the Issue #28 handoff.
+- Attempted to add the stack branches to the CI `pull_request` filter, but the workflow file is not writable with the current token scope (403). PR #29's base branch is already in the filter, so its CI triggers; only future stacked PRs against new branch names would need the filter updated.

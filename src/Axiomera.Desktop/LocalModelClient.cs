@@ -20,12 +20,12 @@ internal sealed class LocalModelClient(HttpClient httpClient, Uri baseAddress)
         cancellationToken.ThrowIfCancellationRequested();
         using var response = await httpClient.GetAsync(
             new Uri(baseAddress, "models"),
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
-            throw await CreateHttpExceptionAsync(response, cancellationToken);
+            throw await CreateHttpExceptionAsync(response, cancellationToken).ConfigureAwait(false);
 
         using var document = JsonDocument.Parse(
-            await response.Content.ReadAsStringAsync(cancellationToken));
+            await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
 
         if (!document.RootElement.TryGetProperty("data", out var data) ||
             data.ValueKind != JsonValueKind.Array)
@@ -92,7 +92,7 @@ internal sealed class LocalModelClient(HttpClient httpClient, Uri baseAddress)
         using var response = await httpClient.PostAsync(
             new Uri(baseAddress, "chat/completions"),
             request,
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
             throw await CreateHttpExceptionAsync(response, cancellationToken);
 
