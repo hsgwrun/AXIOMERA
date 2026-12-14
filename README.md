@@ -35,7 +35,7 @@ Architecture references:
 
 ### Desktop shell
 
-- The primary window is a compact, transparent, borderless, always-on-top character window showing 千歳冬音 as a desktop character (drag to position, double-click opens conversation, right-click menu for conversation/exit). The visible character is a temporary WPF vector placeholder; Live2D Cubism SDK and a model asset are not integrated.
+- The primary window is a compact, fully opaque, borderless, always-on-top character window showing 千歳冬音 as a desktop character (drag to position, double-click opens conversation, right-click menu for conversation/exit). The visible character is a temporary WPF vector placeholder; Live2D Cubism SDK and a model asset are not integrated.
 - Conversation, local-model settings, diagnostics and permission UI live in a separate secondary window opened from the character. The existing Core/Runtime composition and security boundaries are preserved in that host.
 - Desktop-wide Emergency Stop ("全処理停止") and Resume ("再開") controls. Emergency Stop cancels chat generation and model discovery, blocks new tool invocations, cancels active tool work, pauses the emotion service, and is recorded in the metadata-only audit log. Resume is explicit and user-initiated.
 - Settings are saved when endpoint/model fields lose focus and are flushed again before shutdown; the flush is not cancelled by Emergency Stop, and stopping also saves settings first (PR #29 / commit `a77ae3b`).
