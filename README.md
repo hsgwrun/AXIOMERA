@@ -1,8 +1,11 @@
 # AXIOMERA Integrated System
 
+> **開発終了（Discontinued）** — AXIOMERAの開発は2026-12-18をもって終了しました。今後の機能追加・不具合修正・保守は予定していません。このリポジトリは開発終了時点の記録として保持されています。
+
+
 AXIOMERA is the Windows desktop execution environment for **千歳冬音 (Chitose Fuyune)**, the AI agent/persona. AXIOMERA is the system and execution environment; 千歳冬音 is the AI主体. They are separate projects/modules that currently run in the same process.
 
-> Project status: active development. `main` now contains the WPF desktop prototype, local-model security foundations, user-confirmed read-only folder access, Chitose Core / AXIOMERA Runtime, memory and proactive foundations, and the emotion-system foundation. New work continues on feature branches and is integrated after review and CI.
+> Project status: discontinued. The `main` branch is the final development snapshot. Feature branches and outstanding pull requests are preserved as historical work; they are not scheduled for further integration.
 
 ## Product direction
 
@@ -147,21 +150,17 @@ GitHub Actions builds, tests and publishes a self-contained Windows x64 artifact
 - Direct local-model HTTP response regression tests were added through [PR #16](https://github.com/hsgwrun/AXIOMERA/pull/16). The corrected test run #50 passed build, all 42 automated tests, Windows x64 publish and artifact upload before merge.
 - PRs #1 and #8–#16 are merged into `main`. CI verification does not replace a manual Windows desktop runtime test. Voice-first interaction, emotion host integration and external-device adapters remain future work.
 
-## Next development steps
+## Project closure and final status
 
-1. Integrate `EmotionBackgroundService` into the WPF host lifecycle and define explicit startup/shutdown ownership.
-2. Add persistent user settings for individual environment-source permissions and mood reset.
-3. Add a consent-aware conversation event classifier and a separate background evaluator that combines permitted weather, time-of-day and other context without storing raw conversation text in the mood store.
-4. Implement AUTO / FAST / THINK model routing with measured model-switch and first-token behavior.
-5. Implement push-to-talk, speech-to-text and text-to-speech.
-6. Synchronize sentence-level subtitles with spoken output.
-7. Connect emotion snapshots to voice prosody and future Live2D expression/animation adapters.
-8. Add user-approved weather, indoor sensor and device integrations.
-9. Continue regression testing and verify the complete application on a Windows desktop.
+- Development ended on 2026-12-18.
+- No further features, bug fixes, releases or maintenance are planned.
+- The repository is retained as a historical snapshot of the work completed; existing source, documentation, tests, branches and commit history are not being deleted.
+- The automated CI results documented above describe the specific commits and runs at the time they were executed. They do not imply that the application is complete or supported.
+- Known limitations remain, including the outstanding target-Windows runtime verification and capabilities listed above as not implemented or not connected.
 
-## Development workflow
+## Historical development workflow
 
-- Keep feature work on dedicated branches and open reviewable PRs against `main`.
-- Integrate changes only after static review, passing CI and a clear statement of any remaining manual runtime checks. Direct changes to `main` require explicit user approval.
-- Do not remove working features without review.
-- Record implementation status, verification results and next steps in GitHub so future sessions can continue from the repository.
+The workflow below describes the process used while the project was active. It is retained for historical context only and is no longer in effect.
+
+- Feature work was developed on dedicated branches and reviewed through pull requests against `main`.
+- Changes were integrated after static review, passing CI and documenting any remaining manual runtime checks.
