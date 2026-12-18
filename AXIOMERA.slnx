@@ -1,6 +1,8 @@
 <Solution>
-  <Project Path="src/Chitose.Core/Chitose.Core.csproj" />
+  <Project Path="src/Axiomera.Agent.Core/Axiomera.Agent.Core.csproj" />
   <Project Path="src/Axiomera.Runtime/Axiomera.Runtime.csproj" />
   <Project Path="src/Axiomera.Desktop/Axiomera.Desktop.csproj" />
+  <Project Path="src/Axiomera.Character/Axiomera.Character.csproj" />
+  <Project Path="src/Axiomera.Voice/Axiomera.Voice.csproj" />
   <Project Path="tests/Axiomera.Desktop.Tests/Axiomera.Desktop.Tests.csproj" />
 </Solution>
